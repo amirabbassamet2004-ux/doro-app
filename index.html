@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#141222">
+<meta name="theme-color" content="#100f1d">
 <link rel="manifest" href="manifest.webmanifest">
 <title>DORO</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#141222;color:#faf8ff;font:16px/1.7 system-ui,sans-serif}
+body{margin:0;background:#100f1d;color:#faf8ff;font:16px/1.7 system-ui,sans-serif}
 main{width:min(100%,560px);margin:auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(42px + env(safe-area-inset-bottom))}
 header,.row,nav{display:flex;align-items:center;gap:10px;justify-content:space-between}
 header{margin-bottom:24px}
@@ -44,6 +44,94 @@ nav button{padding:9px 2px}
 .chips label:has(:checked){background:#473a69;color:#eee6ff}
 input[type=checkbox]{width:17px;height:17px;min-height:0;vertical-align:middle;accent-color:#ba9aff;margin:0 4px}
 form .row input{margin:0}
+:root{--base:#100f1d;--panel:#1c1b2e;--edge:#302e45;--mint:#99f2cd;--lilac:#c5afff;color-scheme:dark}
+body{background:var(--base);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans Arabic",system-ui,sans-serif}
+main{padding-inline:clamp(12px,4.4vw,23px);padding-top:calc(10px + env(safe-area-inset-top,0px))}
+button,input,select{min-width:0;max-width:100%;min-height:44px;line-height:1.55;border-radius:15px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:transform .15s,background .2s;background:var(--mint);-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.965)}
+button:focus-visible,input:focus,select:focus,summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+header{margin-bottom:13px}
+.logo{font-size:21px;letter-spacing:1.6px}
+.logo i{height:23px;width:23px;border-width:6px}
+svg.ico{width:20px;height:20px;flex:none}
+.sub{background:#28273d;color:#e3def7;font-size:13px}
+header .sub{border-radius:50px;min-width:44px;background:var(--panel)}
+#status{font-size:12px}
+section,.card{background:var(--panel);border-color:var(--edge);padding:16px;border-radius:21px}
+input,select{background:#11111f;border-color:#39374e}
+input::placeholder{color:#9894ab}
+input[type=date]{display:block;min-width:0;width:100%;-webkit-appearance:none}
+h2{font-size:17px}
+section h2:first-child{margin-top:0}
+nav,.switch{display:flex;gap:3px;padding:4px;background:#1f1e32;border-radius:17px;margin:14px 0}
+nav button,.switch button{min-height:41px;border-radius:13px;flex:1;background:transparent;color:#c0bbd4;font-size:14px;padding:7px 2px}
+nav button.active,.switch button.active{background:#c9b5ff;color:#241843;box-shadow:0 2px 6px #0002}
+.top .sub,[data-cmd=back]{background:none;color:#cdc6e7;padding:4px}
+.top{margin-bottom:6px}
+.top .inviteBtn{background:#26233c;color:var(--lilac);padding:7px 13px}
+.top .back{margin-inline-end:auto}
+.top .back svg{transform:rotate(180deg)}
+[dir=rtl] .top .back svg{transform:none}
+.top .round{width:44px;background:var(--panel);border-radius:50%}
+.profile{display:flex;align-items:center;gap:10px;font-size:14px;margin:12px 0}
+.profile b,.member b{flex:1}
+.hero{border:0;border-radius:25px;padding:19px 20px;position:relative;background:linear-gradient(115deg,#ab9aff,#d2bafe 65%,#ddceff);color:#241749;overflow:hidden}
+.hero:after{display:none}
+.scene{position:absolute;inset-inline-end:0;bottom:0;height:100%;width:48%;z-index:-1;pointer-events:none}
+[dir=ltr] .scene{transform:scaleX(-1)}
+.hero h1{font-size:23px;font-weight:800;line-height:1.45}
+.hero p{font-size:13px;font-weight:550;line-height:1.6;margin:4px 0 16px}
+.hero .copy{width:60%}
+.metric{font-size:12px;font-weight:600;display:block}
+.total{display:inline-block;font-size:clamp(23px,6.6vw,32px);line-height:1.4;letter-spacing:-.4px;max-width:100%;overflow-wrap:anywhere}
+.total em{font-size:13px;font-weight:600;font-style:normal;letter-spacing:0}
+.big .total{background:#d7c8ffed;font-size:20px;padding:2px 8px;border-radius:11px}
+.hero .dark{background:#21183e;width:auto;padding:10px 15px;font-size:14px}
+.landing{padding-block:24px}
+.landing p{max-width:58%}
+[data-cmd=open]{border-radius:20px;padding:14px;line-height:1.7;background:var(--panel)}
+.tile,.avatar{width:44px;height:44px;border-radius:15px;background:#41355f;color:#dccaff;display:inline-grid;place-items:center;flex:none;font-style:normal;font-size:16px;font-weight:750}
+.avatar{border-radius:50%;height:37px;width:37px}
+.c1{background:#1b423e;color:#a6f1dc}.c2{background:#49323c;color:#ffbfa1}.c3{background:#29385a;color:#a6cfff}.c4{background:#443c2e;color:#ffe09f}
+.member{padding:10px 0;min-height:57px;border-color:var(--edge);font-size:15px}
+.member:last-child{padding-bottom:0}
+.bad{color:#ffa7b5}
+.member .bad.sub,.chips .bad{background:none}
+#person .sub{color:#1b1234;background:var(--lilac)}
+#person .row{gap:7px}
+#person input{flex:1}
+#person{margin-bottom:6px}
+.chips label{max-width:100%;overflow-wrap:anywhere}
+.chips{margin-bottom:8px}
+.balance{font-size:14px;text-align:end;max-width:57%}
+.cta{margin-top:8px}
+.blank{text-align:center;padding:23px 15px}
+.blank .tile{margin:0 auto 10px;width:52px;height:52px;border-radius:18px}
+.blank p{font-weight:700;margin-bottom:5px}
+.blank .sub{margin-top:14px;background:#36304e;color:#e2d5ff}
+.pay{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px}
+.pay span{font-size:14px;font-weight:600}
+.pay strong{color:var(--mint);font-size:15px;overflow-wrap:anywhere}
+.pay .ico{vertical-align:middle;margin:0 5px;color:var(--lilac);width:16px}
+[dir=rtl] .pay .ico{transform:rotate(180deg)}
+details>summary{cursor:pointer;min-height:44px;line-height:44px;font-weight:650;font-size:14px}
+#invite small{line-height:1.85}
+#invite button{margin-top:8px}
+#invite [data-cmd=reset]{background:none;color:#ffb1b9}
+#invite input{margin-bottom:0}
+#invite[hidden]{display:none}
+footer{font-size:12px;margin:22px 0;line-height:1.8}
+#root[inert]{opacity:.66}
+@media(max-width:365px){nav button,.switch button{font-size:13px;gap:4px}nav .ico{width:16px}section,.hero{padding:14px}.hero .dark{font-size:13px;padding:9px}.top .sub{font-size:12px}.row{gap:6px}.pay{grid-template-columns:1fr;gap:2px}.member{font-size:14px}.balance{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){section,nav,.card{animation:appear .24s ease-out}@keyframes appear{from{opacity:.55;transform:translateY(4px)}}}
+.sr{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+.hero .total{max-width:65%}
+.hero.big .total{max-width:100%}
+.hero.landing .dark{max-width:65%}
+.profile .sub{padding-inline:10px}
+.pay strong{max-width:42vw}
+@media(max-width:365px){.pay strong{max-width:100%}}
 </style>
 </head>
 <body><main id="root"></main>
@@ -101,14 +189,60 @@ function saveCloud(){
   backup=JSON.stringify(plans)
  })
 }
+const paths={
+ people:'M15 20v-2a6 5 0 0 0-12 0v2M12.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.4 3.4 0 0 1 0 6.5M17 13q5 1 4.5 7',
+ bill:'M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21ZM9 8h6M9 12h4',
+ swap:'M3 8h17l-4-4M21 16H4l4 4',arrow:'M3 12h17m-6-6 6 6-6 6',
+ cloud:'M7 18h11a4.5 4.5 0 0 0 0-9 6.5 6.5 0 0 0-12.5 1A4 4 0 0 0 7 18Z',
+ phone:'M8 2h8q3 0 3 3v14q0 3-3 3H8q-3 0-3-3V5q0-3 3-3ZM11 18h2',
+ refresh:'M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3',
+ invite:'M12 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M2 20a6 5 0 0 1 12 0M19 8v8m-4-4h8',
+ tent:'M2 20 12 5l10 15ZM10 2l2 3 2-3M9 20l3-6 3 6',
+ plus:'M12 5v14M5 12h14',check:'M4 12l5 5L20 6',
+ share:'M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2'
+}
+function ico(k){return '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"><path d="'+paths[k]+'"/></svg>'}
+const scene=`<svg class="scene" aria-hidden="true" viewBox="0 0 190 185" preserveAspectRatio="xMinYMax meet">
+<defs><path id="pine" d="M0 0v-8h-12l7-13h-5l7-13h-4L0-54l7 20H3l7 13H5l7 13H2v8Z"/></defs>
+<circle fill="#fff1b1" cx="72" cy="72" r="31"/><circle fill="none" stroke="#fff5da" opacity=".5" cx="72" cy="72" r="39"/>
+<path fill="#fff4e9" d="M5 60h57q0-5-12-5-9-17-20-4-12-4-14 5Z"/>
+<path fill="none" stroke="#443465" stroke-width="2.1" stroke-linecap="round" d="M100 48q6-2 10 4 0-6 7-8m3-12q5-1 7 3 1-4 5-5"/>
+<path fill="#9075dd" d="M0 106 40 77 69 102 106 70 149 126 0 154Z"/>
+<path fill="#ede3ff" d="m88 86 18-16 17 22-16-9-4 6-4-6-11 3"/>
+<path fill="#6056a7" d="M0 74q45 8 102 52l52-12 21 55H0Z"/>
+<path fill="#4a4187" d="M0 118q65 2 131-25l21 54 28 38H0Z"/>
+<path fill="#91dace" d="M0 121h116l-16 12 36 6-136 18Z"/>
+<path stroke="#d6fff0" stroke-width="2" d="M59 125h23m-42 5h32m8 3h13"/>
+<g fill="#302d62"><use href="#pine" transform="translate(40 149) scale(1.25)"/><use href="#pine" transform="translate(119 141) scale(.8)"/><use href="#pine" transform="translate(136 145) scale(1.16)"/></g>
+<path fill="#28234e" d="M0 115Q32 149 111 140q29 1 51 24l28 21H0Z"/>
+<g fill="#171833"><use href="#pine" transform="translate(11 160) scale(2)"/><use href="#pine" transform="translate(31 163) scale(1.1)"/></g>
+<path fill="#ffb376" d="m44 155 31-37 33 4 23 37-54 2Z"/><path fill="#ffe2a5" d="m75 118 33 4 23 37-38-4Z"/>
+<path fill="#e67664" d="m44 155 31-37 18 37Z"/><path fill="#392548" d="m59 155 15-24 8 24Z"/>
+<path stroke="#fff3cd" fill="none" d="M38 157l37-39 18 37m15-33 32 37"/>
+<path fill="#18182e" d="M0 153q35-2 76 9t107 17l7 6H0Z"/>
+<path fill="#a2f6d9" d="M48 174q-8-4-8-13 9 2 8 13 3-12 11-11-2 9-11 11M139 171q-5-1-6-7 6 2 6 7 1-8 8-8-2 7-8 8"/>
+</svg>`
+function avatar(s,i){return '<i aria-hidden="true" class="avatar c'+i%5+'">'+esc(Array.from(s.trim())[0]||'•')+'</i>'}
+function empty(icon,title,hint,extra=''){
+ return '<section class="blank"><i class="tile">'+ico(icon)+'</i><p>'+title+'</p><small>'+hint+'</small>'+extra+'</section>'
+}
+function toolbar(p){
+ const refresh=cloud?action(ico('refresh')+'<span class="sr">'+t('تازه‌سازی','Refresh')+'</span>','refresh','sub round'):''
+ let bar='<div class="row top">'+action(ico('arrow')+t('دورهمی‌ها','Outings'),'back','sub back')+refresh
+ if(p.mine)bar+=action(ico('invite')+t('دعوت','Invite'),'toggle','sub inviteBtn')
+ bar+='</div>'
+ if(!p.mine)return bar
+ return bar+'<section id="invite" '+(link?'':'hidden')+'><h2>'+t('دعوت دوستان','Invite friends')+'</h2><small>'+t('هر مهمان می‌تونه خرج‌ها و اعضا رو ببینه و تغییر بده. لینک برای یک نفر و تا ۲۴ ساعت معتبره. ساخت لینک جدید، قبلی رو باطل می‌کنه.','Guests can view and edit people and expenses. Links work once for 24 hours. A new link replaces the previous one.')+'</small>'+(link?'<input dir="ltr" readonly value="'+esc(link)+'">'+action(t('کپی لینک','Copy link'),'copy',''):'')+action(t('ساخت لینک دعوت','Create invite link'),'invite',link?'sub':'')+action(t('لغو دسترسی همه','Revoke all')+' ('+num(p.members)+')','reset','')+'</section>'
+}
+
 function account(p){
- let h='<div class="row">'+action(t('روی گوشی','Device'),'local',cloud||mode?'sub':'sub active')+action(t('☁ مشترک','☁ Shared'),'online',cloud||mode?'sub active':'sub')+'</div>'
+ if(p)return toolbar(p)
+ let h='<div class="switch">'+action(ico("phone")+t('روی گوشی','Device'),'local',cloud||mode?'sub':'sub active')+action(ico('cloud')+t('مشترک','Shared'),'online',cloud||mode?'sub active':'sub')+'</div>'
  if(pending)h+='<section>'+t('دعوت به دورهمی داری. ','You have an invitation. ')+(cloud?action(t('پیوستن به دورهمی','Join outing'),'join'):t('اول وارد بخش مشترک شو.','Sign in to Shared first.'))+action(t('رد دعوت','Dismiss'),'dismiss')+'</section>'
  if(mode==='auth')return h+'<section><h2>'+t('حساب جدید','New account')+'</h2><form id="signup"><input required name="title" maxlength="35" placeholder="'+t('اسم نمایشی','Display name')+'"><button>'+t('ساخت حساب','Create account')+'</button></form><h2>'+t('قبلاً حساب ساختی؟','Already registered?')+'</h2><form id="signin"><input required dir="ltr" type="password" name="title" autocomplete="current-password" placeholder="'+t('کلید شخصی','Personal key')+'"><button>'+t('ورود','Sign in')+'</button></form></section>'
  if(secret)return '<section><h2>'+t('کلید شخصی ورود','Personal sign-in key')+'</h2><p>'+t('فقط همین بار نشون داده می‌شه. در برنامه Passwords ذخیره کن. بازیابی نداره و هر کس این کلید رو داشته باشه به حسابت دسترسی داره.','Shown once. Save in Passwords. No recovery. Anyone with this key can access your account.')+'</p><input readonly dir="ltr" value="'+secret+'">'+action(t('کپی کلید','Copy key'),'copy')+action(t('ذخیره کردم، ادامه','Saved, continue'),'continue','dark')+'</section>'
  if(!cloud)return h
- h+='<div class="row entry"><b>'+esc(user.name)+'</b>'+action(t('تازه‌سازی','Refresh'),'refresh')+action(t('خروج','Sign out'),'logout')+'</div>'
- if(p?.mine)h+='<section><small>'+t('مهمان‌ها می‌تونن همه خرج‌ها و اعضا رو ببینن و تغییر بدن. هر لینک برای یک نفر و تا ۲۴ ساعته. لینک جدید قبلی رو باطل می‌کنه.','Guests can view and edit expenses and people. Each link works once for 24 hours and replaces the last link.')+'</small><div class="chips">'+action(t('ساخت لینک دعوت','Invite'),'invite')+action(t('لغو همه دسترسی‌ها','Revoke all')+' ('+num(p.members)+')','reset')+'</div>'+(link?'<input dir="ltr" readonly value="'+esc(link)+'">'+action(t('کپی لینک','Copy link'),'copy'):'')+'</section>'
+ h+='<div class="profile">'+avatar(user.name,1)+'<b>'+esc(user.name)+'</b>'+action(t('تازه‌سازی','Refresh'),'refresh')+action(t('خروج','Sign out'),'logout')+'</div>'
  return h
 }
 async function cloudAction(cmd,p){
@@ -177,35 +311,41 @@ function render(){
  document.documentElement.lang=en?'en':'fa'
  document.documentElement.dir=en?'ltr':'rtl'
  const p=plans[idx]
- let html='<header><div class="logo"><i></i>DORO</div><div class="row"><small id="status"></small>'+action(t('EN','فارسی'),'lang')+'</div></header>'
+ let html='<header><div class="logo"><i></i>DORO</div><div class="row"><small id="status"></small>'+(secret?'':action(t('EN','فارسی'),'lang'))+'</div></header>'
  html+=account(p)
  if(mode||secret){root.innerHTML=html;status();return}
  if(!p){
-  html+='<section class="hero"><h1>'+t('کجا بریم؟','Where to next?')+'</h1><p>'+t('یه قرار بساز و حساب دنگ‌ها رو بسپر به دورو.','Plan a day out and split the bill with DORO.')+'</p>'+action(t('＋ دورهمی جدید','＋ New outing'),'new','dark')+'</section>'
+  html+='<section class="hero landing">'+scene+'<h1>'+t('کجا بریم؟','Where to next?')+'</h1><p>'+t('یه قرار بساز و حساب دنگ‌ها رو بسپر به دورو.','Plan a day out and split the bill with DORO.')+'</p>'+action(ico('plus')+t('دورهمی جدید','New outing'),'new','dark')+'</section>'
   html+='<section id="create" hidden><form id="plan"><label>'+t('اسم دورهمی','Outing name')+'<input name="title" required maxlength="70" placeholder="'+t('مثلاً سفر شمال','Beach trip')+'"></label><label>'+t('تاریخ (اختیاری)','Date (optional)')+'<input name="date" type="date"></label><label>'+t('محل قرار (اختیاری)','Meeting place (optional)')+'<input name="place" maxlength="100"></label><button>'+t('ساخت دورهمی','Create outing')+'</button></form></section>'
   html+='<h2>'+t('دورهمی‌های من','My outings')+' · '+num(plans.length)+'</h2>'
-  plans.forEach((x,i)=>html+=action('<span>'+esc(x.name)+'<small>'+details(x)+' · '+cash(calculate(x).total)+'</small></span>'+t('←','→'),'open','card',i))
+  plans.forEach((x,i)=>html+=action('<i class="tile c'+i%5+'">'+ico('tent')+'</i><span>'+esc(x.name)+'<small>'+details(x)+' · '+cash(calculate(x).total)+'</small></span>'+t('←','→'),'open','card',i))
   if(!plans.length)html+='<section class="muted">'+t('اولین دورهمی رو بساز تا بتونی دوستات رو اضافه کنی.','Create your first outing to add friends.')+'</section>'
  }else{
   const {total,balances,transfers}=calculate(p)
-  html+=action(t('→ همه دورهمی‌ها','← All outings'),'back')+'<section class="hero"><h1>'+esc(p.name)+'</h1><p>'+details(p)+'</p>'+t('جمع خرج‌ها','Total spent')+'<h1>'+cash(total)+'</h1></section>'
-  html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle')].map((s,i)=>action(s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
+  html+='<section class="hero '+(num(total).length>10?'big':'')+'">'+scene+'<div class="copy"><h1>'+esc(p.name)+'</h1><p>'+details(p)+'</p><span class="metric">'+t('جمع خرج‌ها','Total spent')+'</span></div><b class="total">'+num(total)+' <em>'+t('تومان','Toman')+'</em></b></section>'
+  html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle')].map((s,i)=>action(ico(['people','bill','swap'][i])+s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
   if(tab===0){
    html+='<section><form id="person"><div class="row"><input aria-label="'+t('نام','Name')+'" name="title" required maxlength="35" placeholder="'+t('اسم هر نفر','Person’s name')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
-   p.people.forEach((s,i)=>html+='<div class="row entry"><span>'+esc(s)+'</span>'+(p.costs.some(c=>c.payer===i||c.ids.includes(i))?'':action(t('حذف','Remove'),'remove','sub bad',i))+'</div>')
-   html+='</section>'+action(t('ثبت خرج ←','Add expense →'),'tab','',1)
+   p.people.forEach((s,i)=>html+='<div class="row entry member">'+avatar(s,i)+'<b>'+esc(s)+'</b>'+(p.costs.some(c=>c.payer===i||c.ids.includes(i))?'':action(t('حذف','Remove'),'remove','sub bad',i))+'</div>')
+   html+='</section>'+(p.people.length?action(ico('plus')+t('ثبت خرج','Add expense'),'tab','cta',1):'<small>'+t('برای شروع، اسم خودت و دوستات رو وارد کن.','Start with your name and your friends’ names.')+'</small>')
   }else if(tab===1){
    if(!p.people.length)html+=action(t('اول اعضا رو اضافه کن','Add people first'),'tab','',0)
-   else html+=expenseForm(p)
+   else if(!p.costs.length||edit>=0)html+=expenseForm(p)
+   else html+='<details><summary>'+t('＋ ثبت خرج جدید','＋ Add expense')+'</summary>'+expenseForm(p)+'</details><h2>'+t('خرج‌های ثبت‌شده','Expenses')+' · '+num(p.costs.length)+'</h2>'
    p.costs.forEach((c,i)=>html+='<section><div class="row"><b>'+esc(c.name)+'</b><span class="good">'+cash(c.amount)+'</span></div><p>'+t('پرداخت‌کننده‌ ','Paid by ')+esc(p.people[c.payer])+'</p><small>'+t('برای ','For ')+esc(c.ids.map(j=>p.people[j]).join(t('، ', ', ')))+'</small><div class="chips">'+action(t('ویرایش','Edit'),'edit','sub',i)+action(t('حذف','Delete'),'delete','sub bad',i)+'</div></section>')
   }else{
-   html+='<h2>'+t('کی به کی بده؟','Who pays whom?')+'</h2><section>'
-   html+=lines(p,transfers).map(s=>'<div class="entry">'+esc(s)+'</div>').join('')||t(p.costs.length?'همه بی‌حسابن.':'هنوز خرجی ثبت نشده.',p.costs.length?'All square.':'No expenses yet.')
-   html+='</section>'
-   if(p.costs.length)html+=action(t('اشتراک‌گذاری گزارش','Share report'),'share','')
-   html+='<h2>'+t('حساب هر نفر','Balances')+'</h2>'
-   balances.forEach((b,i)=>html+='<div class="entry row"><span>'+esc(p.people[i])+'</span><span class="'+(b<0?'bad':'good')+'">'+(b===0?t('بی‌حساب','Even'):(b>0?t('طلبکار ','Gets '):t('بدهکار ','Owes '))+cash(Math.abs(b)))+'</span></div>')
-   html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
+   if(!p.costs.length){
+    html+=empty('bill',t('هنوز خرجی ثبت نشده','No expenses yet'),t('بعد از ثبت خرج، اینجا می‌بینی کی به کی چقدر بده.','Add an expense to see who owes whom.'),action(ico('plus')+(p.people.length?t('ثبت اولین خرج','Add first expense'):t('افزودن اعضا','Add people')),'tab','sub',p.people.length?1:0))
+   }else{
+    if(transfers.length){
+     html+='<h2>'+t('کی به کی بده؟','Who pays whom?')+'</h2><section>'+transfers.map(([a,b,n])=>'<div class="entry pay"><span><bdi>'+esc(p.people[a])+'</bdi>'+t(' به ',ico('arrow'))+'<bdi>'+esc(p.people[b])+'</bdi></span><strong>'+cash(n)+'</strong></div>').join('')+'</section>'
+    }else html+=empty('check',t('همه بی‌حسابن','All square'),t('پرداختی باقی نمونده.','No payments needed.'))
+    html+=action(ico('share')+t('اشتراک‌گذاری گزارش','Share report'),'share','')
+   }
+   if(p.people.length)html+='<h2>'+t('حساب هر نفر','Balances')+'</h2><section>'
+   balances.forEach((b,i)=>html+='<div class="entry row member">'+avatar(p.people[i],i)+'<b>'+esc(p.people[i])+'</b><span class="balance '+(b<0?'bad':'good')+'">'+(b===0?t('بی‌حساب','Even'):(b>0?t('طلبکار ','Gets '):t('بدهکار ','Owes '))+cash(Math.abs(b)))+'</span></div>')
+   if(p.people.length)html+='</section>'
+   if(p.costs.length)html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
   }
  }
  root.innerHTML=html+'<footer>'+(cloud?t('برای دیدن تغییرات بقیه، تازه‌سازی کن. ویرایش فقط آنلاین انجام می‌شه.','Refresh for updates. Online editing only.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+'</footer>'
@@ -229,6 +369,11 @@ root.onclick=async e=>{
  if(['dismiss','online','local','invite','reset','join','logout','copy','refresh','continue'].includes(btn.dataset.cmd))return cloudAction(btn.dataset.cmd,p)
  if(['open','back'].includes(btn.dataset.cmd))link=''
  switch(btn.dataset.cmd){
+ case 'toggle':{
+  const box=document.querySelector('#invite')
+  box.hidden=!box.hidden
+  return
+ }
  case 'lang':en=!en;localStorage.setItem('doro-language',en?'en':'fa');break
  case 'new':{
   const box=document.querySelector('#create')
