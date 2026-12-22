@@ -1,1 +1,205 @@
-<!doctype html><n<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17132b"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><title>DORO</title></head><body><main class="wrap"><header><div class="logo">D</div><div><h1>DORO</h1><p>قرارها و حساب‌وکتاب‌ها، کنار هم</p></div><span id="status">● آنلاین</span></header><section class="hero"><h2>برنامه بعدی چیه؟</h2><p>دورهمی بساز، هزینه‌ها رو ثبت کن و سهم هر نفر رو ببین.</p></section><section class="panel"><h2>ساخت برنامه جدید</h2><form id="planForm"><input id="planName" placeholder="مثلاً سفر شمال" required><button>ساخت برنامه</button></form></section><section class="panel"><h2>برنامه‌های من</h2><div id="plans"><p class="empty">هنوز برنامه‌ای نساختی.</p></div></section><footer>نسخه آزمایشی DORO · اطلاعات فعلاً روی همین دستگاه ذخیره می‌شود.</footer></main><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141222">
+<link rel="manifest" href="manifest.webmanifest">
+<title>DORO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#141222;color:#faf8ff;font:16px/1.7 system-ui,sans-serif}
+main{width:min(100%,560px);margin:auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(42px + env(safe-area-inset-bottom))}
+header,.row,nav{display:flex;align-items:center;gap:10px;justify-content:space-between}
+header{margin-bottom:24px}
+.logo{font:bold 24px Arial;letter-spacing:2px;display:flex;align-items:center;gap:9px;direction:ltr}
+.logo i{width:26px;height:26px;border:7px solid #aff5cb;border-radius:6px 50% 50% 6px;transform:rotate(-12deg)}
+h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:18px;margin:20px 0 10px}
+small,footer,.muted{color:#bdb9d3;font-size:13px}
+footer{text-align:center;margin-top:28px}
+section,.card{border-radius:22px;padding:18px;background:#232039;margin:12px 0;border:1px solid #37334e}
+.hero{background:#bca2ff;color:#201339;padding:22px;border:none;position:relative;isolation:isolate;overflow:hidden}
+.hero:after{content:'';position:absolute;inset-inline-end:-40px;top:-50px;width:110px;height:110px;border:22px solid #ffffff36;box-shadow:0 0 0 18px #ffffff24;border-radius:50%;z-index:-1}
+.hero p{font-size:14px;margin:6px 0 15px}
+button,input,select{font:inherit;border:0;border-radius:14px;padding:11px 14px;min-height:46px;color:inherit;width:100%}
+button{background:#aff5cb;color:#10271d;font-weight:650;cursor:pointer}
+button:active{transform:scale(.98)}
+button.dark{background:#201732;color:white}
+button.card{text-align:start;color:white;display:flex;align-items:center;gap:13px;margin:9px 0}
+.card span{flex:1}
+small{display:block;font-weight:400}
+b,span,h1,p,small{overflow-wrap:anywhere;min-width:0}
+input,select{background:#151326;border:1px solid #47435d;color-scheme:dark;margin:5px 0 14px}
+label{display:block;font-size:14px}label input,label select{font-size:16px}
+.sub,nav button{background:#312d49;color:#e5dafa;font-size:14px;padding:9px 12px}
+.sub{width:auto;flex-shrink:0}
+nav{gap:4px;margin:18px 0}
+nav button{padding:9px 2px}
+.active{color:#19122b;background:#c4abff}
+.good{color:#aff5cb}.bad{color:#ffafa9}
+.entry{border-bottom:1px solid #3a3553;padding:12px 0}
+.entry:last-child{border:none}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 16px}
+.chips label{background:#35304c;padding:9px 12px;border-radius:14px}
+.chips label:has(:checked){background:#473a69;color:#eee6ff}
+input[type=checkbox]{width:17px;height:17px;min-height:0;vertical-align:middle;accent-color:#ba9aff;margin:0 4px}
+form .row input{margin:0}
+</style>
+</head>
+<body><main id="root"></main>
+<script>
+const root=document.querySelector('#root'), key='doro-plans-v2'
+let en=localStorage.getItem('doro-language')==='en', idx=-1,tab=0,edit=-1
+const t=(fa,eng)=>en?eng:fa, locale=()=>en?'en-US':'fa-IR'
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const num=n=>n.toLocaleString(locale()), cash=n=>num(n)+t(' تومان',' Toman')
+let snapshot=localStorage.getItem(key)
+let plans=JSON.parse(snapshot??localStorage.getItem('doro-plans-v1')??'[]').map(p=>({people:[],costs:[],...p}))
+function save(){
+ try{
+  if(snapshot!==localStorage.getItem(key)){alert(t('اطلاعات در صفحه دیگری تغییر کرده. صفحه را تازه کن.','Changes in another tab. Reload first.'));location.reload();return false}
+  const data=JSON.stringify(plans)
+  localStorage.setItem(key,data)
+  snapshot=data
+ }catch{alert(t('ذخیره نشد. فضای مرورگر را بررسی کن.','Could not save. Check browser storage.'));location.reload();return false}
+ render()
+ return true
+}
+function calculate(p){
+ const balances=p.people.map(()=>0)
+ let total=0
+ for(const c of p.costs){
+  total+=c.amount
+  balances[c.payer]+=c.amount
+  const n=c.ids.length,base=Math.floor(c.amount/n)
+  c.ids.forEach((id,i)=>balances[id]-=base+Number(i<c.amount%n))
+ }
+ const positive=[],negative=[],transfers=[]
+ balances.forEach((value,i)=>{if(value)(value>0?positive:negative).push({i,left:Math.abs(value)})})
+ const rank=(a,b)=>a.left-b.left
+ while(positive.length&&negative.length){
+  const a=negative.sort(rank).at(-1),b=positive.sort(rank).at(-1)
+  const amount=Math.min(a.left,b.left)
+  transfers.push([a.i,b.i,amount])
+  if(!(a.left-=amount))negative.pop()
+  if(!(b.left-=amount))positive.pop()
+ }
+ return {total,balances,transfers}
+}
+function action(label,cmd,cls='sub',i=''){
+ return '<button type="button" class="'+cls+'" data-cmd="'+cmd+'" data-i="'+i+'">'+label+'</button>'
+}
+function status(){
+ document.querySelector('#status').textContent=navigator.onLine?t('● آنلاین','● Online'):t('● آفلاین','● Offline')
+}
+function render(){
+ document.documentElement.lang=en?'en':'fa'
+ document.documentElement.dir=en?'ltr':'rtl'
+ const p=plans[idx]
+ let html='<header><div class="logo"><i></i>DORO</div><div class="row"><small id="status"></small>'+action(t('EN','فارسی'),'lang')+'</div></header>'
+ if(!p){
+  html+='<section class="hero"><h1>'+t('کجا بریم؟','Where to next?')+'</h1><p>'+t('یه قرار بساز و حساب دنگ‌ها رو بسپر به دورو.','Plan a day out and split the bill with DORO.')+'</p>'+action(t('＋ دورهمی جدید','＋ New outing'),'new','dark')+'</section>'
+  html+='<section id="create" hidden><form id="plan"><label>'+t('اسم دورهمی','Outing name')+'<input name="title" required maxlength="70" placeholder="'+t('مثلاً سفر شمال','Beach trip')+'"></label><label>'+t('تاریخ (اختیاری)','Date (optional)')+'<input name="date" type="date"></label><label>'+t('محل قرار (اختیاری)','Meeting place (optional)')+'<input name="place" maxlength="100"></label><button>'+t('ساخت دورهمی','Create outing')+'</button></form></section>'
+  html+='<h2>'+t('دورهمی‌های من','My outings')+' · '+num(plans.length)+'</h2>'
+  plans.forEach((x,i)=>html+=action('<span>'+esc(x.name)+'<small>'+details(x)+' · '+cash(calculate(x).total)+'</small></span>'+t('←','→'),'open','card',i))
+  if(!plans.length)html+='<section class="muted">'+t('اولین دورهمی رو بساز تا بتونی دوستات رو اضافه کنی.','Create your first outing to add friends.')+'</section>'
+ }else{
+  const {total,balances,transfers}=calculate(p)
+  html+=action(t('→ همه دورهمی‌ها','← All outings'),'back')+'<section class="hero"><h1>'+esc(p.name)+'</h1><p>'+details(p)+'</p>'+t('جمع خرج‌ها','Total spent')+'<h1>'+cash(total)+'</h1></section>'
+  html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle')].map((s,i)=>action(s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
+  if(tab===0){
+   html+='<section><form id="person"><div class="row"><input aria-label="'+t('نام','Name')+'" name="title" required maxlength="35" placeholder="'+t('اسم هر نفر','Person’s name')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
+   p.people.forEach((s,i)=>html+='<div class="row entry"><span>'+esc(s)+'</span>'+(p.costs.some(c=>c.payer===i||c.ids.includes(i))?'':action(t('حذف','Remove'),'remove','sub bad',i))+'</div>')
+   html+='</section>'+action(t('ثبت خرج ←','Add expense →'),'tab','',1)
+  }else if(tab===1){
+   if(!p.people.length)html+=action(t('اول اعضا رو اضافه کن','Add people first'),'tab','',0)
+   else html+=expenseForm(p)
+   p.costs.forEach((c,i)=>html+='<section><div class="row"><b>'+esc(c.name)+'</b><span class="good">'+cash(c.amount)+'</span></div><p>'+t('پرداخت‌کننده‌ ','Paid by ')+esc(p.people[c.payer])+'</p><small>'+t('برای ','For ')+esc(c.ids.map(j=>p.people[j]).join(t('، ', ', ')))+'</small><div class="chips">'+action(t('ویرایش','Edit'),'edit','sub',i)+action(t('حذف','Delete'),'delete','sub bad',i)+'</div></section>')
+  }else{
+   html+='<h2>'+t('کی به کی بده؟','Who pays whom?')+'</h2><section>'
+   html+=lines(p,transfers).map(s=>'<div class="entry">'+esc(s)+'</div>').join('')||t(p.costs.length?'همه بی‌حسابن.':'هنوز خرجی ثبت نشده.',p.costs.length?'All square.':'No expenses yet.')
+   html+='</section>'
+   if(p.costs.length)html+=action(t('اشتراک‌گذاری گزارش','Share report'),'share','')
+   html+='<h2>'+t('حساب هر نفر','Balances')+'</h2>'
+   balances.forEach((b,i)=>html+='<div class="entry row"><span>'+esc(p.people[i])+'</span><span class="'+(b<0?'bad':'good')+'">'+(b===0?t('بی‌حساب','Even'):(b>0?t('طلبکار ','Gets '):t('بدهکار ','Owes '))+cash(Math.abs(b)))+'</span></div>')
+   html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
+  }
+ }
+ root.innerHTML=html+'<footer>'+t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.')+'</footer>'
+ status()
+}
+function details(p){
+ return [p.date?new Date(p.date+'T12:00').toLocaleDateString(locale()):'',esc(p.place||''),num(p.people.length)+t(' نفر',' people')].filter(Boolean).join(' · ')
+}
+function lines(p,transfers){
+ return transfers.map(([a,b,n])=>en?p.people[a]+' pays '+p.people[b]+' '+cash(n):p.people[a]+' به '+p.people[b]+' '+cash(n)+' بده')
+}
+function expenseForm(p){
+ const c=p.costs[edit]
+ return '<section><form id="cost"><label>'+t('بابت چی؟','Expense')+'<input required maxlength="60" name="title" value="'+esc(c?.name||'')+'"></label><label>'+t('مبلغ به تومان','Amount in Toman')+'<input name="amount" required inputmode="numeric" value="'+(c?.amount||'')+'"></label><label>'+t('کی پرداخت کرد؟','Who paid?')+'<select name="payer">'+p.people.map((s,i)=>'<option value="'+i+'" '+(c?.payer===i?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'+t('بین چه کسانی تقسیم بشه؟','Split equally between')+'<div class="chips">'+p.people.map((s,i)=>'<label><input type="checkbox" name="ids" value="'+i+'" '+(!c||c.ids.includes(i)?'checked':'')+'>'+esc(s)+'</label>').join('')+'</div><button>'+(c?t('ذخیره تغییرات','Save changes'):t('＋ ثبت خرج','＋ Add expense'))+'</button></form>'+(c?action(t('لغو','Cancel'),'tab','sub',1):'')+'</section>'
+}
+root.onclick=async e=>{
+ const btn=e.target.closest('[data-cmd]')
+ if(!btn)return
+ const i=Number(btn.dataset.i),p=plans[idx]
+ switch(btn.dataset.cmd){
+ case 'lang':en=!en;localStorage.setItem('doro-language',en?'en':'fa');break
+ case 'new':{
+  const box=document.querySelector('#create')
+  box.hidden=!box.hidden
+  if(!box.hidden)box.querySelector('input').focus()
+  return
+ }
+ case 'open':idx=i;tab=plans[i].people.length?1:0;edit=-1;break
+ case 'back':idx=-1;break
+ case 'tab':tab=i;edit=-1;break
+ case 'edit':edit=i;break
+ case 'delete':
+  if(!confirm(t('این خرج حذف بشه؟','Delete expense?')))return
+  p.costs.splice(i,1);edit=-1;save();return
+ case 'remove':
+  p.people.splice(i,1)
+  for(const c of p.costs){
+   if(c.payer>i)c.payer--
+   c.ids=c.ids.map(j=>j>i?j-1:j)
+  }
+  save();return
+ case 'share':{
+  const {total,transfers}=calculate(p)
+  const text=['DORO · '+p.name,t('جمع خرج‌ها ','Total ')+cash(total),...(transfers.length?lines(p,transfers):[t('همه بی‌حسابن','All square')])].join('\n')
+  try{
+   if(navigator.share)await navigator.share({text})
+   else{await navigator.clipboard.writeText(text);alert(t('کپی شد','Copied'))}
+  }catch(err){if(err.name!=='AbortError')prompt(t('گزارش رو کپی کن','Copy report'),text)}
+  return
+ }
+ }
+ render();window.scrollTo(0,0)
+}
+root.onsubmit=e=>{
+ e.preventDefault()
+ const f=new FormData(e.target),name=f.get('title').trim(),p=plans[idx]
+ if(!name)return alert(t('اسم رو بنویس','Enter a name'))
+ if(e.target.id==='plan'){
+  plans.unshift({name,date:f.get('date'),place:f.get('place').trim(),created:Date.now(),people:[],costs:[]})
+  idx=tab=0;edit=-1
+ }else if(e.target.id==='person'){
+  if(p.people.includes(name))return alert(t('این اسم تکراریه','Duplicate name'))
+  p.people.push(name)
+ }else{
+  const raw=f.get('amount').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace(/[,٬ ]/g,'')
+  const amount=Number(raw),ids=f.getAll('ids').map(Number)
+  if(!/^\d+$/.test(raw)||amount<1||!Number.isSafeInteger(amount+calculate(p).total-(p.costs[edit]?.amount||0)))return alert(t('مبلغ صحیح و مثبت وارد کن','Enter a valid whole amount'))
+  if(!ids.length)return alert(t('حداقل یک نفر رو انتخاب کن','Select at least one person'))
+  const cost={name,amount,ids,payer:Number(f.get('payer'))}
+  if(edit<0)p.costs.unshift(cost)
+  else p.costs[edit]=cost
+  edit=-1
+ }
+ if(save()&&e.target.id==='person')root.querySelector('[name=title]').focus()
+}
+addEventListener('online',status)
+addEventListener('offline',status)
+render()
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
+</script></body></html>
