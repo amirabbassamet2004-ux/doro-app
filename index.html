@@ -257,6 +257,16 @@ aside .ico{width:18px;height:18px}
 .activity i{border-radius:50%}.activity .credit{color:var(--mint);background:#4bdbb71c}
 .walletHint{display:flex;align-items:center;gap:13px;font-size:14px}
 .walletHint svg{color:var(--lilac)}.walletHint button{margin-inline-start:auto}
+#lookup8 input{margin:0}#lookup8 .row{margin:8px 0}
+.person8{display:flex;align-items:center;gap:8px;padding:12px 0;flex-wrap:wrap}
+.person8 span{flex:1;min-width:78px}.person8 small{text-align:start;overflow-wrap:anywhere}
+.person8+.person8,.security8 hr{border:0;border-top:1px solid var(--edge)}
+.person8 .sub{padding-inline:10px}.list8{padding-block:3px}
+.security8 summary{display:flex;align-items:center;gap:8px}.security8 small{margin-block:8px}
+.security8 .sub{width:100%}.security8 summary:after{content:'＋';margin-inline-start:auto}
+.security8 details[open] summary:after{content:'−'}
+#invite .person8 button{margin:0;width:auto}.profile .sub{padding-inline:8px}
+#signin button,#signup button{margin-bottom:10px}
 </style>
 </head>
 <body><div id="update7" role="status"></div><main id="root"></main>
@@ -279,7 +289,11 @@ async function api(op,args={}){
 function message(e){
  return ({
  422:t('این نام کاربری قبلاً انتخاب شده.','Username taken.'),
- 401:t('کلید ورود درست نیست یا باید دوباره وارد بشی.','Check your key or sign in again.'),
+ 406:t('این ایمیل قابل استفاده نیست.','Email unavailable.'),
+ 412:t('قبلاً دعوت شده یا عضو دورهمیه.','Already invited or a member.'),
+ 428:t('اول نام کاربری انتخاب کن.','Set a username first.'),
+ 403:t('کلید شخصی یا دسترسی رو بررسی کن.','Check your account key or permissions.'),
+ 401:t('اطلاعات ورود رو بررسی کن یا دوباره وارد شو.','Check your key or sign in again.'),
  409:t('تغییر ثبت نشد. اطلاعات عوض شده یا دسترسی نداری. تازه‌سازی کن و دوباره بررسی کن.','Change rejected. Refresh to check access and latest changes.'),
  410:t('دعوت معتبر نیست یا قبلاً عضو شدی.','Invalid invitation or already joined.'),
  413:t('حجم این دورهمی زیاده.','Outing is too large.'),
@@ -288,13 +302,19 @@ function message(e){
  400:t('اطلاعات یا تعداد اعضا و خرج‌ها رو بررسی کن.','Check entries and group limits.')
  })[e]||t('ارتباط تأیید نشد. قبل از تلاش دوباره، تازه‌سازی کن.','Could not confirm. Refresh before retrying.')
 }
-function home(){clearFeed();document.querySelector("#update7").textContent="";selectedDay=""
+function home(){
+ network={people:[],invites:[]};match8=null;search8='';pushReady=false
+ localStorage.removeItem?.('doro-restore')
+ clearFeed();document.querySelector("#update7").textContent="";selectedDay=""
  page=0;ballot=null
  cloud=false;plans=localPlans;idx=edit=-1;tab=0;mode=link=secret='';user=null
 }
 async function loadCloud(id){
  const data=await api('list')
- user=data.user;plans=data.plans;backup=JSON.stringify(plans);cloud=true;mode=link=''
+ user=data.user;plans=data.plans;
+ localStorage.setItem('doro-restore','1')
+ network=data.network||{people:[],invites:[]};pushReady=!!data.pushReady
+ backup=JSON.stringify(plans);cloud=true;mode=link=''
  idx=plans.findIndex(p=>p.id===id);edit=-1
  if(idx<0)tab=0
 }
@@ -356,23 +376,124 @@ function empty(icon,title,hint,extra=''){
 function refreshButton(cmd='refresh'){
  return action(ico('refresh')+'<span class="sr">'+t('تازه‌سازی','Refresh')+'</span>',cmd,'sub round')
 }
+let network={people:[],invites:[]},match8=null,search8='',pushReady=false
+const waiting=()=>network.invites.length+network.people.filter(x=>!x.outgoing&&!x.accepted).length
+const badge8=()=>waiting()?' · '+num(waiting()):''
+function contact8(x,buttons=''){
+ return '<div class="person8">'+avatar(x.name,1)+'<span><b>'+esc(x.name)+'</b><small dir="ltr">@'+esc(x.handle||'—')+'</small></span><div>'+buttons+'</div></div>'
+}
+function friendPage(){
+ let ui='<div class="row"><h2>'+t('دوستان','Friends')+'</h2>'+refreshButton('friends8')+'</div>'
+ if(!user.handle)ui+='<section>'+t('برای دوستی، اول در پروفایل نام کاربری بساز.','Set a username in Profile first.')+action(t('پروفایل','Profile'),'page','cta',3)+'</section>'
+ else ui+='<section><form id="lookup8"><label>'+t('نام کاربری کامل دوستت','Exact username')+'</label><div class="row"><input aria-label="'+t('نام کاربری','Username')+'" dir="ltr" name="who" required autocapitalize="none" autocomplete="off" maxlength="25" placeholder="@username" value="'+esc(search8)+'"><button class="sub">'+t('جست‌وجو','Find')+'</button></div></form>'+(search8?(match8?contact8(match8,network.people.some(p=>p.id===match8.id)?'':action(t('درخواست','Add'),'befriend8','sub')):'<small>'+t('کسی با این نام پیدا نشد.','No match.')+'</small>'):'')+'</section>'
+ if(network.invites.length)ui+='<h2>'+t('دعوت به دورهمی','Outing invitations')+'</h2>'+network.invites.map((v,i)=>'<section><b>'+esc(v.title)+'</b><small>'+esc(v.name)+' · @'+esc(v.handle||'')+'</small><p>'+t('با پذیرش، اعضا و خرج‌های گروه رو می‌بینی و می‌تونی ویرایش کنی.','Joining gives access to view and edit people and expenses.')+'</p><div class="row">'+action(t('پیوستن','Join'),'join8','cta',i)+action(t('رد','Decline'),'decline8','sub',i)+'</div></section>').join('')
+ const group=(title,filter,buttons)=>{
+  const rows=network.people.map((x,i)=>filter(x)?contact8(x,buttons(i)):'').join('')
+  return rows?'<h2>'+title+'</h2><section class="list8">'+rows+'</section>':''
+ }
+ ui+=group(t('درخواست‌های دریافتی','Received'),x=>!x.accepted&&!x.outgoing,i=>action(t('قبول','Accept'),'accept8','sub good',i)+action(t('رد','Decline'),'unlink8','sub',i))
+ ui+=group(t('در انتظار پاسخ','Pending'),x=>!x.accepted&&x.outgoing,i=>action(t('لغو','Cancel'),'unlink8','sub',i))
+ ui+=group(t('دوستان من','My friends'),x=>x.accepted,i=>action(t('حذف','Remove'),'unlink8','sub bad',i))
+ if(!network.people.length&&!network.invites.length)ui+=empty('people',t('هنوز دوستی اضافه نکردی','No friends yet'),t('بعد از قبول درخواست، از داخل دورهمی دوستت رو دعوت کن.','Once accepted, invite friends from an outing.'))
+ return ui
+}
+function direct8(){
+ const choices=network.people.map((x,i)=>x.accepted?contact8(x,action(t('دعوت','Invite'),'direct8','sub',i)):'').join('')
+ return '<small>'+t('هر دعوت مستقیم تا ۲۴ ساعت معتبره. بعد از پذیرش، دوستت می‌تونه اعضا و خرج‌ها رو ببینه و تغییر بده.','Direct invites last 24 hours. Friends who accept can view and edit members and expenses.')+'</small>'+choices+action(t('مدیریت دوستان','Manage friends'),'friends8','sub')+'<h2>'+t('دعوت با لینک','Invite by link')+'</h2>'
+}
+async function accountTask(fn){
+ if(busy)return
+ busy=true;root.inert=true
+ try{await fn();render();goTop()}
+ catch(e){if(e===401&&cloud){home();mode='auth';render()}alert(message(e))}
+ finally{busy=false;root.inert=false}
+}
+function act8(cmd,i,p){
+ if(cmd==='push8')return enable8()
+ if(cmd==='unlink8'&&network.people[i]?.accepted&&!confirm(t('از دوستان حذف بشه؟ دسترسی به دورهمی‌های قبلی باقی می‌مونه.','Remove friend? Existing outing access remains.')))return
+ if(cmd==='direct8'&&!confirm(t('دعوت به ','Invite to ')+p.name+' · @'+network.people[i].handle+'?'))return
+ return accountTask(async()=>{
+  if(cmd==='friends8'){
+   network=await api('friends')
+   match8=null;search8='';page=5;tab=0;idx=edit=-1;link=''
+  }else if(cmd==='join8'||cmd==='decline8'){
+   const id=network.invites[i].outing,yes=cmd==='join8'
+   network=await api('respond',{id,yes})
+   if(yes){page=0;tab=0;await loadCloud(id)}
+  }else{
+   const person=cmd==='befriend8'?match8:network.people[i]
+   network=await api(cmd.slice(0,-1),{id:p?.id,target:person.id,handle:person.handle})
+   if(cmd==='direct8')alert(t('دعوت فرستاده شد.','Invitation sent.'))
+   match8=null;search8=''
+  }
+ })
+}
+function credentials8(setup){
+ const input=(key,label,type,auto,attrs='')=>'<label>'+label+'<input dir="ltr" required name="'+key+'" type="'+type+'" autocomplete="'+auto+'" '+attrs+'></label>'
+ return '<form id="'+(setup?'setup8':'email8')+'">'+
+ input('email',t('ایمیل','Email'),'email','username','maxlength="254" autocapitalize="none"')+
+ input('password',setup?t('رمز جدید · حداقل ۱۲ کاراکتر','New password · 12+ characters'):t('رمز عبور','Password'),'password',setup?'new-password':'current-password','minlength="12" maxlength="128"')+
+ (setup?input('again',t('تکرار رمز','Repeat password'),'password','new-password')+input('secret',t('کلید شخصی حساب','Account key'),'password','off','maxlength="48"')+'<small>'+t('ایمیل فقط شناسه ورود است و تأیید نمی‌شود. برای بازیابی، کلیدت رو نگه دار. با ذخیره، دستگاه‌های دیگه خارج می‌شن.','Email is an unverified login ID. Keep your recovery key. Saving signs out other devices.')+'</small>':'')+
+ '<button class="cta">'+(setup?t('ذخیره ورود با ایمیل','Save email login'):t('ورود با ایمیل','Sign in with email'))+'</button></form>'
+}
+async function login8(f,setup){
+ const email=f.get('email').trim().toLowerCase(),password=f.get('password')
+ if(setup&&password!==f.get('again'))return alert(t('رمزها یکی نیستن.','Passwords differ.'))
+ await accountTask(async()=>{
+  const utf=s=>new TextEncoder().encode(s)
+  const key=await crypto.subtle.importKey('raw',utf(password),'PBKDF2',false,['deriveBits'])
+  const derived=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:utf('doro-8:'+email),iterations:600000},key,256)
+  const proof=Array.from(new Uint8Array(derived),v=>v.toString(16).padStart(2,'0')).join('')
+  if(setup){
+   await api('setup',{email,proof,secret:f.get('secret').trim()})
+   user.hasPassword=true
+   alert(t('ورود با ایمیل فعال شد.','Email login enabled.'))
+  }else{
+   await api('password',{email,proof})
+   page=0;await loadCloud()
+  }
+ })
+}
+function access8(){
+ return '<section class="security8"><details><summary>'+ico('wallet')+t(user.hasPassword?'تغییر ایمیل یا رمز':'فعال‌سازی ورود با ایمیل',user.hasPassword?'Change email or password':'Enable email login')+'</summary>'+credentials8(true)+'</details><hr>'+action(ico('bell')+(pushReady?t('قطع اعلان این دستگاه','Disable device alerts'):t('فعال‌سازی اعلان این دستگاه','Enable device alerts')),'push8','sub')+'<small>'+t('در آیفون، دورو رو از صفحه اصلی گوشی باز کن.','On iPhone, open DORO from the Home Screen.')+'</small></section>'
+}
+async function enable8(){
+ if(!navigator.serviceWorker||!('PushManager' in window)||!('Notification' in window))return alert(t('در Safari از اشتراک‌گذاری، Add to Home Screen رو بزن و از آیکون دورو وارد شو.','Add DORO to Home Screen in Safari, then open its icon.'))
+ try{
+  if(!pushReady&&await Notification.requestPermission()!=='granted')return alert(t('اجازه اعلان داده نشد.','Notifications not allowed.'))
+  await accountTask(async()=>{
+   const reg=await navigator.serviceWorker.ready
+   let sub=await reg.pushManager.getSubscription()
+   if(pushReady){
+    await api('pushOff');await sub?.unsubscribe();pushReady=false
+   }else{
+    const {key}=await api('pushKey')
+    const raw=Uint8Array.from(atob(key.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0))
+    sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw})
+    await api('pushOn',{endpoint:sub.endpoint});pushReady=true
+    alert(t('درخواست اعلان آزمایشی ثبت شد.','Test notification requested.'))
+   }
+  })
+ }catch{alert(t('فعال‌سازی اعلان ممکن نشد.','Could not enable notifications.'))}
+}
+
 function toolbar(p){
  const refresh=cloud?refreshButton():''
  let bar='<div class="row top">'+action(ico('arrow')+t('دورهمی‌ها','Outings'),'back','sub back')+refresh
  if(p.mine)bar+=action(ico('invite')+t('دعوت','Invite'),'toggle','sub inviteBtn')
  bar+='</div>'
  if(!p.mine)return bar
- return bar+'<section id="invite" '+(link?'':'hidden')+'><h2>'+t('دعوت دوستان','Invite friends')+'</h2><small>'+t('هر مهمان می‌تونه خرج‌ها و اعضا رو ببینه و تغییر بده. لینک برای یک نفر و تا ۲۴ ساعت معتبره. ساخت لینک جدید، قبلی رو باطل می‌کنه.','Guests can view and edit people and expenses. Links work once for 24 hours. A new link replaces the previous one.')+'</small>'+(link?'<input dir="ltr" readonly value="'+esc(link)+'">'+action(t('کپی لینک','Copy link'),'copy',''):'')+action(t('ساخت لینک دعوت','Create invite link'),'invite',link?'sub':'')+action(t('لغو دسترسی همه','Revoke all')+' ('+num(p.members)+')','reset','')+'</section>'
+ return bar+'<section id="invite" '+(link?'':'hidden')+'><h2>'+t('دعوت دوستان','Invite friends')+'</h2>'+direct8()+'<small>'+t('هر مهمان می‌تونه خرج‌ها و اعضا رو ببینه و تغییر بده. لینک برای یک نفر و تا ۲۴ ساعت معتبره. ساخت لینک جدید، قبلی رو باطل می‌کنه.','Guests can view and edit people and expenses. Links work once for 24 hours. A new link replaces the previous one.')+'</small>'+(link?'<input dir="ltr" readonly value="'+esc(link)+'">'+action(t('کپی لینک','Copy link'),'copy',''):'')+action(t('ساخت لینک دعوت','Create invite link'),'invite',link?'sub':'')+action(t('لغو دسترسی همه','Revoke all')+' ('+num(p.members)+')','reset','')+'</section>'
 }
 
 function account(p){
  if(p)return toolbar(p)
  let h='<div class="switch">'+action(ico("phone")+t('روی گوشی','Device'),'local',cloud||mode?'sub':'sub active')+action(ico('cloud')+t('مشترک','Shared'),'online',cloud||mode?'sub active':'sub')+'</div>'
  if(pending)h+='<section>'+t('دعوت به دورهمی داری. ','You have an invitation. ')+(cloud?action(t('پیوستن به دورهمی','Join outing'),'join'):t('اول وارد بخش مشترک شو.','Sign in to Shared first.'))+action(t('رد دعوت','Dismiss'),'dismiss')+'</section>'
- if(mode==='auth')return h+'<section><h2>'+t('حساب جدید','New account')+'</h2><form id="signup"><input required name="title" maxlength="35" placeholder="'+t('اسم نمایشی','Display name')+'"><button>'+t('ساخت حساب','Create account')+'</button></form><h2>'+t('قبلاً حساب ساختی؟','Already registered?')+'</h2><form id="signin"><input required dir="ltr" type="password" name="title" autocomplete="current-password" placeholder="'+t('کلید شخصی','Personal key')+'"><button>'+t('ورود','Sign in')+'</button></form></section>'
- if(secret)return '<section><h2>'+t('کلید شخصی ورود','Personal sign-in key')+'</h2><p>'+t('فقط همین بار نشون داده می‌شه. در برنامه Passwords ذخیره کن. بازیابی نداره و هر کس این کلید رو داشته باشه به حسابت دسترسی داره.','Shown once. Save in Passwords. No recovery. Anyone with this key can access your account.')+'</p><input readonly dir="ltr" value="'+secret+'">'+action(t('کپی کلید','Copy key'),'copy')+action(t('ذخیره کردم، ادامه','Saved, continue'),'continue','dark')+'</section>'
- if(!cloud||page===3||page===4)return h
- h+='<div class="profile">'+(pic(user.photo)||avatar(user.name,1))+'<b>'+esc(user.name)+(user.handle?'<small>@'+esc(user.handle)+'</small>':'')+'</b>'+refreshButton()+action(t('خروج','Sign out'),'logout')+'</div>'
+ if(mode==='auth')return h+'<section><h2>'+t('ورود','Sign in')+'</h2>'+credentials8(false)+'<small>'+t('رمزت یادت نیست؟ با کلید شخصی پایین وارد شو و از پروفایل رمز جدید بساز.','Forgot password? Sign in with your key below, then change it in Profile.')+'</small></section>'+'<section><h2>'+t('حساب جدید','New account')+'</h2><small>'+t('بعد از ساخت حساب، کلیدت رو ذخیره کن و از پروفایل ایمیل و رمز بذار.','Save your key, then set email and password in Profile.')+'</small><form id="signup"><input required name="title" maxlength="35" placeholder="'+t('اسم نمایشی','Display name')+'"><button>'+t('ساخت حساب','Create account')+'</button></form><h2>'+t('ورود با کلید شخصی','Sign in with key')+'</h2><form id="signin"><input required dir="ltr" type="password" name="title" autocomplete="current-password" placeholder="'+t('کلید شخصی','Personal key')+'"><button>'+t('ورود','Sign in')+'</button></form></section>'
+ if(secret)return '<section><h2>'+t('کلید شخصی ورود','Personal sign-in key')+'</h2><p>'+t('فقط همین بار نشون داده می‌شه. در برنامه Passwords ذخیره کن. برای بازیابی رمز بهش نیاز داری و هر کس این کلید رو داشته باشه به حسابت دسترسی داره.','Shown once. Save in Passwords. No recovery. Anyone with this key can access your account.')+'</p><input readonly dir="ltr" value="'+secret+'">'+action(t('کپی کلید','Copy key'),'copy')+action(t('ذخیره کردم، ادامه','Saved, continue'),'continue','dark')+'</section>'
+ if(!cloud||page===3||page===4||page===5)return h
+ h+='<div class="profile">'+(pic(user.photo)||avatar(user.name,1))+'<b>'+esc(user.name)+(user.handle?'<small>@'+esc(user.handle)+'</small>':'')+'</b>'+refreshButton()+action(ico('people')+t('دوستان','Friends')+badge8(),'friends8')+'</div>'
  return h
 }
 async function cloudAction(cmd,p){
@@ -642,7 +763,7 @@ async function resizeImage(file,wide){
 const myProfile=()=>cloud?user:JSON.parse(localStorage.getItem('doro-profile7')||'{}')
 function bio(){
  const u=myProfile()
- return '<section class="bio"><div class="row">'+(pic(u.photo)||avatar(u.name||'D',1))+'<div><b>'+esc(u.name||t('پروفایل من','My profile'))+'</b><small dir="ltr">'+(u.handle?'@'+esc(u.handle):'DORO')+'</small></div></div><details><summary>'+t('ویرایش پروفایل','Edit profile')+'</summary><form id="bio">'+picker(t('انتخاب عکس','Choose photo'),'photo')+(u.photo?'<label><input type="checkbox" name="clear">'+t('حذف عکس','Remove photo')+'</label>':'')+'<label>'+t('نام نمایشی','Display name')+'<input name="title" maxlength="35" required value="'+esc(u.name||'')+'"></label><label>'+t('نام کاربری · ۳ تا ۲۴ حرف انگلیسی، عدد یا _','Username · 3–24 letters, numbers or _')+'<input name="handle" pattern="[a-zA-Z0-9_]{3,24}" maxlength="24" dir="ltr" autocapitalize="none" value="'+esc(u.handle||'')+'"></label><button>'+t('ذخیره پروفایل','Save profile')+'</button></form></details></section>'
+ return '<section class="bio"><div class="row">'+(pic(u.photo)||avatar(u.name||'D',1))+'<div><b>'+esc(u.name||t('پروفایل من','My profile'))+'</b><small dir="ltr">'+(u.handle?'@'+esc(u.handle):'DORO')+'</small></div></div><details><summary>'+t('ویرایش پروفایل','Edit profile')+'</summary><form id="bio">'+picker(t('انتخاب عکس','Choose photo'),'photo')+(u.photo?'<label><input type="checkbox" name="clear">'+t('حذف عکس','Remove photo')+'</label>':'')+'<label>'+t('نام نمایشی','Display name')+'<input name="title" maxlength="35" required value="'+esc(u.name||'')+'"></label><label>'+t('نام کاربری · ۳ تا ۲۴ حرف انگلیسی، عدد یا _','Username · 3–24 letters, numbers or _')+(cloud?'<small>'+t('با نام کاربری دقیق، دیگران می‌تونن اسمت رو پیدا کنن.','Your exact username lets others find your display name.')+'</small>':'')+'<input name="handle" pattern="[a-zA-Z0-9_]{3,24}" maxlength="24" dir="ltr" autocapitalize="none" value="'+esc(u.handle||'')+'"></label><button>'+t('ذخیره پروفایل','Save profile')+'</button></form></details></section>'
 }
 function manage(p){
  if(cloud&&!p.mine)return ''
@@ -701,11 +822,15 @@ async function sync(){
  const valid=()=>cloud&&user===owner&&plans===prev&&baseline===backup&&!busy
  syncing=true
  try{
-  const {results}=await api('pulse')
+  const {results,socialState}=await api('pulse')
   if(!valid())return
   const changed=results.length!==prev.length||results.some((r,i)=>prev[i]?.id!==r.id||prev[i].revision!==r.revision||prev[i].members!==r.members)
   const data=changed?await api('list'):null
   if(!valid())return
+  if(socialState&&!editing()&&JSON.stringify(network)!==JSON.stringify(socialState)){
+   network=socialState
+   if(idx<0)render()
+  }
   const p=plans[idx],r=results.find(x=>x.id===p?.id)
   for(const x of results){
    const plan=prev.find(o=>o.id===x.id)
@@ -784,7 +909,7 @@ root.onchange=e=>{
 function profile(){
  const dark=document.documentElement.className!=='light'
  const setting=(cmd,icon,label,extra='',attrs='')=>'<button type="button" class="setting '+(cmd==='logout'?'exit':'')+'" data-cmd="'+cmd+'" '+attrs+'><i>'+ico(icon)+'</i><span>'+label+'</span>'+extra+'</button>'
- return bio()+'<section class="prefs">'+
+ return bio()+(cloud?action(ico('people')+t('دوستان و دعوت‌ها','Friends and invites')+badge8(),'friends8','cta')+access8():'')+'<section class="prefs">'+
  setting('theme','moon',t('حالت تاریک','Dark mode'),'<span class="lever"></span>','role="switch" aria-checked="'+dark+'"')+
  setting('lang','globe',t('زبان برنامه','Language'),'<small>'+t('فارسی · English','English · فارسی')+'</small>')+
  setting('page','calendar',t('دورهمی‌های من','My outings'),'<small>'+num(plans.length)+'</small>','data-i="1"')+'</section><section class="prefs">'+
@@ -807,7 +932,8 @@ function render(){dirty=false
  if(!p&&cloud&&page===0)html+='<h2 class="greet">'+t('سلام ','Hi ')+esc(user.name)+' 👋</h2>'
  html+=account(p)
  if(mode||secret){root.innerHTML=html;status();return}
- if(!p&&page===4)html+=inbox()
+ if(!p&&page===5&&cloud)html+=friendPage()
+ else if(!p&&page===4)html+=action(ico('people')+t('دوستان و دعوت‌ها','Friends and invites')+badge8(),'friends8','cta')+inbox()
  else if(!p&&page===2)html+=wallet()
  else if(!p&&page===3)html+=profile()
  else if(!p){
@@ -855,7 +981,7 @@ function render(){dirty=false
   }
  }
  const previous=root.querySelector?.('.scroll71')?.scrollTop||0
- html+='<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 7.1</small></footer>'
+ html+='<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 8.0</small></footer>'
  root.innerHTML=p?html:'<div class="scroll71">'+html+'</div>'+dock()
  const pane=root.querySelector?.('.scroll71')
  if(pane&&previous)pane.scrollTop=previous
@@ -879,6 +1005,7 @@ root.onclick=async e=>{
  if(['dismiss','online','local','invite','reset','join','logout','copy','refresh','continue'].includes(btn.dataset.cmd))return cloudAction(btn.dataset.cmd,p)
  if(['open','back'].includes(btn.dataset.cmd))link=''
  const cmd=btn.dataset.cmd
+ if(['friends8','push8','join8','decline8','befriend8','unlink8','accept8','direct8'].includes(cmd))return act8(cmd,i,p)
  if(['spin','costIdea','vote','read','dropIdea','closePoll','cancelPoll'].includes(cmd))return pollCommand(cmd,i)
  switch(cmd){
  case 'page':page=i;selectedDay='';cursor=new Date();break
@@ -938,6 +1065,12 @@ root.onsubmit=async e=>{
  }
  if(e.target.id==='options')return startRound(f,false)
  if(busy)return
+ if(['setup8','email8'].includes(e.target.id))return login8(f,e.target.id==='setup8')
+ if(e.target.id==='lookup8')return accountTask(async()=>{
+  const handle=f.get('who').trim().replace(/^@/,'')
+  if(!/^[A-Za-z0-9_]{3,24}$/.test(handle))throw 400
+  match8=(await api('lookup',{handle})).person;search8=handle
+ })
  if(['manage','bio'].includes(e.target.id)){
   const isBio=e.target.id==='bio'
   const file=f.get(isBio?'photo':'cover')
@@ -950,7 +1083,7 @@ root.onsubmit=async e=>{
   if(isBio){
    if(!name)return
    const info={name,handle:f.get('handle').trim(),photo:image}
-   if(cloud)return run(async()=>{user=(await api('profile',info)).user})
+   if(cloud)return run(async()=>{user={...user,...(await api('profile',info)).user}})
    try{localStorage.setItem('doro-profile7',JSON.stringify(info));render()}catch{alert(message(413))}
    return
   }
@@ -981,6 +1114,10 @@ root.onsubmit=async e=>{
 addEventListener('online',status)
 addEventListener('offline',status)
 render()
-if(pending)cloudAction('online')
+if(location.hash==='#notifications'){
+ history.replaceState(null,'',location.pathname)
+ page=4
+ cloudAction('online').then(()=>{if(cloud){page=waiting()?5:4;render()}})
+}else if(pending||localStorage.getItem('doro-restore')==='1'&&navigator.onLine)cloudAction('online')
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
 </script></body></html>

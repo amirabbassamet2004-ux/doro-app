@@ -1,11 +1,11 @@
-const cacheName='doro-shell-v71'
+const cacheName='doro-shell-v8'
 self.oninstall=e=>e.waitUntil((async()=>{
  const c=await caches.open(cacheName)
  await c.addAll(['./','./index.html','./manifest.webmanifest','./icon.svg','./touch.png'])
  await self.skipWaiting()
 })())
 self.onactivate=e=>e.waitUntil((async()=>{
- await Promise.all(['doro-shell-v1','doro-shell-v2','doro-shell-v3','doro-shell-v4','doro-shell-v5','doro-shell-v6','doro-shell-v7'].map(k=>caches.delete(k)))
+ await Promise.all(['doro-shell-v1','doro-shell-v2','doro-shell-v3','doro-shell-v4','doro-shell-v5','doro-shell-v6','doro-shell-v7','doro-shell-v71'].map(k=>caches.delete(k)))
  await self.clients.claim()
 })())
 self.onfetch=e=>{
@@ -20,3 +20,16 @@ self.onfetch=e=>{
   }catch(err){return await c.match(key)||Response.error()}
  })())
 }
+self.addEventListener('push',e=>e.waitUntil((async()=>{
+ const labels={friend:'درخواست دوستی جدید داری',accepted:'درخواست دوستیت پذیرفته شد',invite:'دعوت به دورهمی داری',expense:'خرج جدید ثبت شد',poll:'رأی‌گیری شروع شد',enabled:'اعلان‌های دورو فعال شد'}
+ let kind
+ try{
+  const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"op":"pushEvent"}',signal:AbortSignal.timeout(2000)})
+  if(res.ok)kind=(await res.json()).kind
+ }catch{}
+ await self.registration.showNotification('DORO',{body:labels[kind]||'خبر تازه‌ای در دورو داری',icon:'/touch.png',tag:'doro-'+kind})
+})()))
+self.addEventListener('notificationclick',e=>{
+ e.notification.close()
+ e.waitUntil(self.clients.openWindow('/#notifications'))
+})

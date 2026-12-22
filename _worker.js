@@ -1,5 +1,101 @@
+const extra=[
+ 'CREATE TABLE IF NOT EXISTS credentials(uid TEXT PRIMARY KEY,mail TEXT UNIQUE,salt TEXT,verifier TEXT)',
+ 'CREATE TABLE IF NOT EXISTS contacts(a TEXT,b TEXT,sender TEXT,accepted INTEGER,PRIMARY KEY(a,b))',
+ 'CREATE INDEX IF NOT EXISTS contact_b ON contacts(b)',
+ 'CREATE TABLE IF NOT EXISTS direct(outing TEXT,target TEXT,expires INTEGER,PRIMARY KEY(outing,target))',
+ 'CREATE INDEX IF NOT EXISTS direct_target ON direct(target)',
+ 'CREATE TABLE IF NOT EXISTS pushkey(k INTEGER PRIMARY KEY,priv TEXT,pub TEXT)',
+ 'CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY,sid TEXT UNIQUE)',
+ 'CREATE TABLE IF NOT EXISTS updates8(uid TEXT PRIMARY KEY,kind TEXT,stamp INTEGER)'
+]
+async function verifier(password,salt){
+ check(typeof password==='string'&&/^[0-9a-f]{64}$/.test(password))
+ const key=await crypto.subtle.importKey('raw',bytes(password),'PBKDF2',false,['deriveBits'])
+ return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes(salt),iterations:100000},key,256))
+}
+async function emailId(b){
+ check(typeof b.email==='string'&&b.email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email))
+ return hash(b.email.toLowerCase())
+}
+const url64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+const ec={name:'ECDSA',namedCurve:'P-256'}
+async function vapid(sql){
+ const read=()=>sql('SELECT priv,pub FROM pushkey WHERE k=1').first()
+ const key=await read()
+ if(key)return key
+ const pair=await crypto.subtle.generateKey(ec,true,['sign','verify'])
+ await sql('INSERT OR IGNORE INTO pushkey VALUES(1,?,?)',JSON.stringify(await crypto.subtle.exportKey('jwk',pair.privateKey)),url64(await crypto.subtle.exportKey('raw',pair.publicKey))).run()
+ return read()
+}
+function endpointOK(s){
+ return typeof s==='string'&&s.length<2048&&/^https:\/\/(?:[a-z0-9-]+\.push\.apple\.com|push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com)\/[a-zA-Z0-9_:.\-\/=%]+$/.test(s)
+}
+async function dispatch(sql,ids,kind){
+ if(!ids.length)return
+ const now=Date.now(),list=JSON.stringify(ids)
+ await sql("INSERT OR REPLACE INTO updates8 SELECT value,?,? FROM json_each(?)",kind,now,list).run()
+ const {results}=await sql('SELECT endpoint FROM devices JOIN sessions ON sid=digest WHERE expires>? AND uid IN (SELECT value FROM json_each(?)) LIMIT 40',now,list).all()
+ if(!results.length)return
+ const {priv,pub}=await vapid(sql)
+ const key=await crypto.subtle.importKey('jwk',JSON.parse(priv),ec,false,['sign'])
+ const send=async({endpoint})=>{
+  if(!endpointOK(endpoint))return
+  const head=url64(bytes(JSON.stringify({typ:'JWT',alg:'ES256'})))
+  const data=url64(bytes(JSON.stringify({aud:new URL(endpoint).origin,sub:'https://doro-app.pages.dev/',exp:Math.floor(now/1000)+3600})))
+  const msg=head+'.'+data
+  const sig=url64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,bytes(msg)))
+  const res=await fetch(endpoint,{method:'POST',redirect:'manual',headers:{TTL:'3600',Authorization:'vapid t='+msg+'.'+sig+', k='+pub},body:''})
+  if([410,404].includes(res.status))await sql('DELETE FROM devices WHERE endpoint=?',endpoint).run()
+  await res.body?.cancel()
+ }
+ for(let i=0;i<results.length;i+=4)await Promise.allSettled(results.slice(i,i+4).map(send))
+}
+async function friends(sql,u,now){
+ const {results:people}=await sql('SELECT accounts.id,name,handle,accepted,sender=? AS outgoing FROM contacts JOIN accounts ON accounts.id=CASE WHEN a=? THEN b ELSE a END JOIN profiles ON profiles.uid=accounts.id WHERE a=? OR b=?',u,u,u,u).all()
+ const {results:invites}=await sql("SELECT outing,json_extract(doc,'$.name') title,accounts.name,handle FROM direct JOIN outings ON outing=outings.id JOIN accounts ON owner=accounts.id JOIN profiles ON profiles.uid=owner WHERE target=? AND expires>? AND NOT EXISTS(SELECT 1 FROM json_each(guests) WHERE value=target)",u,now).all()
+ return {people,invites}
+}
+async function social(sql,b,u,now,notify){
+ const target=b.target
+ if(b.op==='friends')return friends(sql,u,now)
+ if(b.op==='respond'){
+  check(typeof b.id==='string'&&typeof b.yes==='boolean')
+  if(b.yes){
+   const row=await sql("UPDATE outings SET guests=json_insert(guests,'$[#]',?) WHERE id=? AND EXISTS(SELECT 1 FROM direct WHERE target=? AND outing=outings.id AND expires>?) AND json_array_length(guests)<50 AND NOT "+access+" RETURNING id",u,b.id,u,now,u,u).first()
+   check(row,409)
+  }
+  await sql('DELETE FROM direct WHERE outing=? AND target=?',b.id,u).run()
+  return friends(sql,u,now)
+ }
+ const mine=await sql('SELECT handle FROM profiles WHERE uid=?',u).first()
+ check(mine?.handle,428)
+ if(b.op==='lookup'){
+  check(typeof b.handle==='string'&&/^[A-Za-z0-9_]{3,24}$/.test(b.handle))
+  const person=await sql('SELECT id,name,handle FROM accounts JOIN profiles ON accounts.id=profiles.uid WHERE handle=? AND uid<>?',b.handle,u).first()
+  return {person:person||null}
+ }
+ check(typeof target==='string'&&target!==u&&target.length===36)
+ const [a,z]=[u,target].sort()
+ const relation=await sql('SELECT * FROM contacts WHERE a=? AND b=?',a,z).first()
+ if(b.op==='befriend'){
+  check(!relation,409)
+  const made=await sql('INSERT OR IGNORE INTO contacts SELECT ?,?,?,0 WHERE EXISTS(SELECT 1 FROM profiles WHERE uid=? AND handle=?) RETURNING a',a,z,u,target,b.handle||'').first()
+  check(made,409);notify([target],'friend')
+ }else if(b.op==='accept'){
+  check(await sql('UPDATE contacts SET accepted=1 WHERE a=? AND b=? AND sender=? AND accepted=0 RETURNING a',a,z,target).first(),409)
+  notify([target],'accepted')
+ }else if(b.op==='unlink'){
+  await sql('DELETE FROM contacts WHERE a=? AND b=?',a,z).run()
+  await sql('DELETE FROM direct WHERE (target=? AND outing IN (SELECT id FROM outings WHERE owner=?)) OR (target=? AND outing IN (SELECT id FROM outings WHERE owner=?))',target,u,u,target).run()
+ }else if(b.op==='direct'){
+  check(relation?.accepted&&typeof b.id==='string',403)
+  const made=await sql('INSERT INTO direct SELECT id,?,? FROM outings WHERE id=? AND owner=? AND NOT EXISTS(SELECT 1 FROM json_each(guests) WHERE value=?) ON CONFLICT(outing,target) DO UPDATE SET expires=excluded.expires WHERE direct.expires<=? RETURNING outing',target,now+86400000,b.id,u,target,now).first()
+  check(made,412);notify([target],'invite')
+ }else throw 400
+ return friends(sql,u,now)
+}
 const photoOK=s=>typeof s==='string'&&(!s||s.length<=38000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(s))
-const schema=[
+const schema=[...extra,
  'CREATE TABLE IF NOT EXISTS profiles (uid TEXT PRIMARY KEY, handle TEXT UNIQUE COLLATE NOCASE, photo TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS polls (outing TEXT PRIMARY KEY,body TEXT NOT NULL,version INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL)',
@@ -116,7 +212,7 @@ async function poll(b,u,sql,now){
  }
  check(false,409)
 }
-async function handle(req,db){
+async function handle(req,db,ctx){
  const now=Date.now()
  check(req.method==='POST'&&req.headers.get('Origin')===new URL(req.url).origin&&req.headers.get('Content-Type')==='application/json',403)
  check(db,503)
@@ -126,37 +222,78 @@ async function handle(req,db){
  let b
  try{b=JSON.parse(body)}catch{throw 400}
  const sql=(s,...args)=>args.length?db.prepare(s).bind(...args):db.prepare(s)
- if(!ready)ready=db.batch(schema.map(s=>sql(s))).catch(e=>{ready=null;throw e})
+ if(!ready)ready=db.batch(schema.filter(s=>!s.startsWith('CREATE INDEX')).map(s=>sql(s))).then(()=>db.batch(schema.filter(s=>s.startsWith('CREATE INDEX')).map(s=>sql(s)))).catch(e=>{ready=null;throw e})
  await ready
  const cookie=(v,ttl)=>'__Host-doro='+v+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+ttl
  const result=(data={},session)=>Response.json(data,{headers:{'Cache-Control':'no-store',...(session?{'Set-Cookie':session}:{})}})
  const sid=await hash(req.headers.get('Cookie')?.match(/(?:^|; *)__Host-doro=([a-f0-9]{48})(?:;|$)/)?.[1]||'')
  if(b.op==='logout'){
+  await sql('DELETE FROM devices WHERE sid=?',sid).run()
   await sql('DELETE FROM sessions WHERE digest=?',sid).run()
   return result({},cookie('',0))
  }
- if(['register','login'].includes(b.op)){
+ if(['register','login','password','setup','lookup','befriend','direct','pushOn'].includes(b.op)){
   const ip=await hash(req.headers.get('CF-Connecting-IP')||'local')
   const count=await sql('INSERT INTO limits VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET hits=CASE WHEN until<? THEN 1 ELSE hits+1 END, until=CASE WHEN until<? THEN excluded.until ELSE until END RETURNING hits',ip,now+600000,now,now).first()
   check(count.hits<=20,429)
+ }
+ if(['register','login','password'].includes(b.op)){
   let user,secret
   if(b.op==='register'){
    check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=35)
    user={id:crypto.randomUUID(),name:b.name.trim()}
    secret=token()
    await sql('INSERT INTO accounts VALUES(?,?,?)',user.id,user.name,await hash(secret)).run()
+  }else if(b.op==='password'){
+   const found=await sql('SELECT uid,salt,verifier FROM credentials WHERE mail=?',await emailId(b)).first()
+   const candidate=await verifier(b.proof,found?.salt||token())
+   check(found&&await hash(candidate)===await hash(found.verifier),401)
+   user=await sql('SELECT id,name FROM accounts WHERE id=?',found.uid).first()
+   check(user,401)
   }else{
    check(typeof b.secret==='string'&&/^[a-f0-9]{48}$/.test(b.secret),401)
    user=await sql('SELECT id,name FROM accounts WHERE digest=?',await hash(b.secret)).first()
    check(user,401)
   }
   const session=token(),ttl=2592000
+  await sql('DELETE FROM devices WHERE sid=? OR sid NOT IN (SELECT digest FROM sessions WHERE expires>?)',sid,now).run()
   await db.batch([sql('DELETE FROM sessions WHERE expires<?',now),sql('DELETE FROM limits WHERE until<?',now),sql('DELETE FROM sessions WHERE digest=?',sid),sql('INSERT INTO sessions VALUES(?,?,?)',await hash(session),user.id,now+ttl*1000)])
   return result({user,secret},cookie(session,ttl))
  }
  const user=await sql('SELECT id,name FROM accounts JOIN sessions ON accounts.id=sessions.uid WHERE sessions.digest=? AND expires>?',sid,now).first()
  check(user,401)
  const u=user.id
+ const notify=(ids,kind)=>{
+  if(ctx?.waitUntil)ctx.waitUntil(dispatch(sql,ids,kind).catch(()=>{}))
+ }
+ const groupNotify=async kind=>{
+  if(!ctx?.waitUntil)return
+  const group=await sql('SELECT owner,guests FROM outings WHERE id=?',b.id).first()
+  if(group)notify([group.owner,...JSON.parse(group.guests)].filter(x=>x!==u),kind)
+ }
+ if(b.op==='pushEvent')return result(await sql('SELECT kind FROM updates8 WHERE uid=?',u).first()||{})
+ if(b.op==='setup'){
+  check(u===b.uid&&typeof b.secret==='string'&&b.secret.length===48,403)
+  const digest=await hash(b.secret)
+  check(await sql('SELECT id FROM accounts WHERE id=? AND digest=?',u,digest).first(),403)
+  const salt=token(),mail=await emailId(b),v=await verifier(b.proof,salt)
+  try{
+   await db.batch([sql('INSERT INTO credentials VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET mail=excluded.mail,salt=excluded.salt,verifier=excluded.verifier',u,mail,salt,v),sql('DELETE FROM sessions WHERE uid=? AND digest<>?',u,sid)])
+  }catch(e){if(String(e).includes('UNIQUE'))throw 406;throw e}
+  return result()
+ }
+ if(b.op==='list')user.hasPassword=!!await sql('SELECT uid FROM credentials WHERE uid=?',u).first()
+ if(['friends','lookup','befriend','accept','unlink','direct','respond','pushKey','pushOn','pushOff'].includes(b.op)){
+  check(u===b.uid,401)
+  if(b.op==='pushKey')return result({key:(await vapid(sql)).pub})
+  if(b.op==='pushOn'){
+   check(endpointOK(b.endpoint))
+   await sql('INSERT OR REPLACE INTO devices VALUES(?,?)',b.endpoint,sid).run()
+   notify([u],'enabled');return result()
+  }
+  if(b.op==='pushOff'){await sql('DELETE FROM devices WHERE sid=?',sid).run();return result()}
+  return result(await social(sql,b,u,now,notify))
+ }
  if(b.op==='profile'){
   check(b.uid===u,401)
   const {name,handle,photo}=b
@@ -169,12 +306,12 @@ async function handle(req,db){
  if(b.op==='pulse'){
   check(b.uid===u,401)
   const {results}=await sql("SELECT id,revision,json_array_length(guests) members,coalesce(version,0) pv,json_extract(body,'$.active.options[0]') IS NOT NULL live,coalesce(json_extract(body,'$.round'),0) round FROM outings LEFT JOIN polls ON outing=id WHERE "+access+' ORDER BY outings.rowid DESC',u,u).all()
-  return result({results})
+  return result({results,socialState:await friends(sql,u,now)})
  }
  if(b.op==='list'){
   Object.assign(user,await sql('SELECT handle,photo FROM profiles WHERE uid=?',u).first()||{})
   const {results}=await sql('SELECT id,owner,revision,doc,json_array_length(guests) AS members FROM outings WHERE '+access+' ORDER BY rowid DESC',u,u).all()
-  return result({user,plans:results.map(({doc,owner,...meta})=>({...JSON.parse(doc),...meta,mine:owner===u}))})
+  return result({network:await friends(sql,u,now),pushReady:!!await sql('SELECT sid FROM devices WHERE sid=?',sid).first(),user,plans:results.map(({doc,owner,...meta})=>({...JSON.parse(doc),...meta,mine:owner===u}))})
  }
  check(b.uid===u,401)
  if(b.op==='join'){
@@ -189,14 +326,19 @@ async function handle(req,db){
   return result({id,revision:1,mine:true,members:0})
  }
  check(typeof b.id==='string')
- if(b.op==='poll')return result(await poll(b,u,sql,now))
+ if(b.op==='poll'){
+  const output=await poll(b,u,sql,now)
+  if(b.action==='start'&&output.active)await groupNotify('poll')
+  return result(output)
+ }
  if(b.op==='invite'){
   const code=token()
   check(await sql('UPDATE outings SET invite=?,expiry=? WHERE id=? AND owner=? RETURNING id',await hash(code),now+86400000,b.id,u).first(),403)
   return result({code})
  }
  if(b.op==='reset'){
-  check(await sql("UPDATE outings SET guests='[]',invite=NULL WHERE id=? AND owner=? RETURNING id",b.id,u).first(),403)
+  check(await sql('SELECT id FROM outings WHERE id=? AND owner=?',b.id,u).first(),403)
+  await db.batch([sql("UPDATE outings SET guests='[]',invite=NULL WHERE id=? AND owner=?",b.id,u),sql('DELETE FROM direct WHERE outing=?',b.id)])
   return result()
  }
  check(b.op==='update'&&Number.isInteger(b.plan?.revision))
@@ -207,10 +349,11 @@ async function handle(req,db){
  if(current.owner!==u){b.plan.date=prev.date;b.plan.place=prev.place}
  const row=await sql('UPDATE outings SET doc=?,revision=revision+1 WHERE id=? AND revision=? AND '+access+' RETURNING revision',validate(b.plan),b.id,b.plan.revision,u,u).first()
  check(row,409)
+ if(b.plan.costs.length>prev.costs.length)await groupNotify("expense")
  return result(row)
 }
-export default {async fetch(req,env){
+export default {async fetch(req,env,ctx){
  if(new URL(req.url).pathname!=='/api')return env.ASSETS.fetch(req)
- try{return await handle(req,env.DB)}
+ try{return await handle(req,env.DB,ctx)}
  catch(e){return Response.json({error:true},{status:typeof e==='number'?e:500,headers:{'Cache-Control':'no-store'}})}
 }}
