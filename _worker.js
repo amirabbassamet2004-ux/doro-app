@@ -21,10 +21,10 @@ function validate(p){
  check(Array.isArray(p.costs)&&p.costs.length<=500)
  const valid=i=>Number.isInteger(i)&&i>=0&&i<p.people.length
  let total=0
- const costs=p.costs.map(({name,payer,amount,ids,category})=>{
+ const costs=p.costs.map(({name,payer,amount,ids,category,at})=>{
   check(str(name,60)&&valid(payer)&&Number.isSafeInteger(amount)&&amount>0&&Number.isSafeInteger(total+=amount))
   check(Array.isArray(ids)&&ids.length&&ids.every(valid)&&new Set(ids).size===ids.length)
-  return {name,payer,amount,ids,category:['food','ride','stay','fun','other'].includes(category)?category:'other'}
+  return {name,payer,amount,ids,at:Number.isSafeInteger(at)&&at>0&&at<=8640000000000000?at:undefined,category:['food','ride','stay','fun','other'].includes(category)?category:'other'}
  })
  const doc=JSON.stringify({name:p.name,people:p.people,place:p.place,date:p.date,costs})
  check(bytes(doc).length<=65000,413)

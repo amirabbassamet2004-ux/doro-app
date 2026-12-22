@@ -218,6 +218,45 @@ body{background:radial-gradient(ellipse at 80% 0,#8271e519,transparent 380px),va
 @media(max-width:375px){header #status{display:none}.chart{gap:9px}.legend{font-size:13px}.money b{font-size:14px}.hero h1{font-size:20px}}
 @media(prefers-reduced-motion:no-preference){button{transition:transform .16s,background-color .2s}.scene{animation:rise7 .45s ease-out}@keyframes rise7{from{opacity:.3;bottom:-12px}}.ring{animation:appear .38s}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+main:has(>aside){display:flex;flex-direction:column;height:100vh;height:100dvh;padding:0 0 calc(6px + env(safe-area-inset-bottom));overflow:hidden}
+.scroll71{min-height:0;flex:1;overflow-y:auto;padding:calc(10px + env(safe-area-inset-top)) clamp(12px,4.4vw,23px) 14px;scroll-padding-block:16px;scrollbar-width:none}
+main>aside{position:static;transform:none;flex:none;margin:6px auto 0;padding:3px;border-radius:20px;box-shadow:0 3px 14px #0001}
+aside button{gap:2px;min-height:48px;line-height:1.35;padding:5px 0;border-radius:16px}
+aside .ico{width:18px;height:18px}
+.prefs{padding:0 15px;overflow:hidden}
+.prefs .setting,.light .prefs .setting{color:inherit;background:transparent;gap:12px;padding:13px 0;justify-content:start;text-align:start;font-size:15px;min-height:58px;border-radius:0}
+.prefs .setting+.setting{border-top:1px solid var(--edge)}
+.setting small{margin-inline-start:auto;font-weight:500}
+.setting i,.activity i{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#aa88ff24;color:var(--lilac);flex:none}
+.setting:nth-child(2) i{background:#5fcfab21;color:var(--mint)}
+.setting .lever{display:flex;width:44px;background:#928eb675;border-radius:18px;padding:3px;margin-inline-start:auto;direction:ltr}
+.lever:before{content:'';width:20px;height:20px;background:white;border-radius:50%;box-shadow:0 2px 6px #0003}
+.setting[aria-checked=true] .lever{background:#35b888;justify-content:end}
+.setting.exit span,.setting.exit i{color:#ff95ae}.light .setting.exit span,.light .setting.exit i{color:#a12746}
+.bio summary,.light .bio summary{display:flex;align-items:center;justify-content:space-between;color:var(--lilac);border-top:1px solid var(--edge);margin-top:5px;padding-top:5px}
+.bio summary::-webkit-details-marker{display:none}
+.bio summary:after{content:'';width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:8px}
+.bio details[open] summary:after{transform:rotate(225deg)}
+.bio{padding-bottom:10px}.bio .avatar,.bio .portrait{outline:2px solid #aa96fc66;outline-offset:3px;margin:5px}
+.calendar .month{border-radius:50%;padding:0;width:44px}
+.month:first-child svg,[dir=ltr] .month:last-child svg{transform:rotate(180deg)}
+[dir=rtl] .month:first-child svg{transform:none}
+[dir=rtl] .month:last-child svg{transform:rotate(180deg)}
+.days button.dated,.light .days button.dated{background:#48caab24;color:var(--mint);font-weight:750}
+.days button.chosen,.light .days button.chosen{background:#cbbaff;color:#231937}
+.days .dated:after{bottom:2px}
+.days button{border-radius:12px}
+.money section{margin:0 0 12px}.money{gap:9px}
+.net{margin-bottom:10px}.net:before{border-width:15px;top:-36px}
+.net .ico{position:absolute;inset-inline-end:23px;top:calc(50% - 19px);width:38px;height:38px;opacity:.65}
+.net b{max-width:83%;line-height:1.4;margin-top:6px}
+.activity{padding:4px 14px}.activity .entry{justify-content:start;font-size:14px;gap:10px}
+.activity .entry span{flex:1}.activity strong{max-width:42%;text-align:end;overflow-wrap:anywhere}
+.activity small{font-size:12px}.activity details summary{color:var(--lilac)}
+.activity i{border-radius:50%}.activity .credit{color:var(--mint);background:#4bdbb71c}
+.walletHint{display:flex;align-items:center;gap:13px;font-size:14px}
+.walletHint svg{color:var(--lilac)}.walletHint button{margin-inline-start:auto}
 </style>
 </head>
 <body><div id="update7" role="status"></div><main id="root"></main>
@@ -262,7 +301,7 @@ async function loadCloud(id){
 async function run(fn){
  if(busy)return
  busy=true;root.inert=true
- try{await fn();render();window.scrollTo(0,0);return true}
+ try{await fn();render();goTop();return true}
  catch(e){
   if(e===401){home();mode='auth';render()}
   else if(cloud){plans=JSON.parse(backup);idx=-1;edit=-1;link='';render()}
@@ -614,8 +653,12 @@ function isoDay(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'
 function move(d,n){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)}
 function dayNumber(d){return Number(d.toLocaleDateString(en?'en-US':'en-US-u-ca-persian',{day:'numeric'}))}
 function monthStart(){return move(cursor,1-dayNumber(cursor))}
+function monthButton(n){
+ const label=n<0?t('ماه قبل','Previous month'):t('ماه بعد','Next month')
+ return action(ico('angle')+'<span class="sr">'+label+'</span>','month','sub month',n)
+}
 function calendar(){
- let d=monthStart(),html='<section class="calendar"><div class="row">'+action(t('قبلی','Prev'),'month','sub',-1)+'<b>'+d.toLocaleDateString(locale(),{month:'long',year:'numeric'})+'</b>'+action(t('بعدی','Next'),'month','sub',1)+'</div><div class="days">'
+ let d=monthStart(),html='<section class="calendar"><div class="row">'+monthButton(-1)+'<b>'+d.toLocaleDateString(locale(),{month:'long',year:'numeric'})+'</b>'+monthButton(1)+'</div><div class="days">'
  html+=t(['ش','ی','د','س','چ','پ','ج'],['Su','Mo','Tu','We','Th','Fr','Sa']).map(s=>'<small>'+s+'</small>').join('')+'<i></i>'.repeat((d.getDay()+(en?0:1))%7)
  const today=isoDay(new Date()),dates=new Set(plans.map(x=>x.date))
  do{
@@ -623,7 +666,7 @@ function calendar(){
   html+='<button type="button" aria-label="'+d.toLocaleDateString(locale())+'" data-cmd="day" data-day="'+k+'" class="'+(k===selectedDay?'chosen ':'')+(k===today?'today ':'')+(dates.has(k)?'dated':'')+'">'+num(dayNumber(d))+'</button>'
   d=move(d,1)
  }while(dayNumber(d)!==1)
- return html+'</div><div class="row"><small>'+t('نقطه یعنی دورهمی داری','Dots mark outings')+'</small>'+action(t('امروز','Today'),'today')+'</div></section>'
+ return html+'</div><div class="row"><small>'+t('روزهای سبز، دورهمی داری','Green days have outings')+'</small>'+action(t('امروز','Today'),'today')+'</div></section>'
 }
 function upcoming(){
  const next=plans.filter(x=>x.date>=isoDay(new Date())).sort((a,b)=>a.date.localeCompare(b.date))[0]
@@ -690,25 +733,43 @@ addEventListener('focus',sync)
 addEventListener('online',sync)
 
 
+function goTop(){window.scrollTo(0,0);root.querySelector?.('.scroll71')?.scrollTo?.(0,0)}
+Object.assign(paths,{
+ moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
+ globe:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',
+ logout:'M10 4H4v16h6M9 12h12l-4-4m4 4-4 4',
+ angle:'M9 5l7 7-7 7'
+})
 function dock(){
  return '<aside>'+[t('خانه','Home'),t('دورهمی‌ها','Outings'),t('کیف پول','Wallet'),t('پروفایل','Profile')].map((s,i)=>action(ico(['home','people','wallet','profile'][i])+s,'page',page===i?'current':'',i)).join('')+'</aside>'
 }
 function identity(p){
  return 'doro-me-'+(cloud?user.id+'-'+p.id:'device-'+p.created+'-'+p.name)
 }
+function activity(entries){
+ if(!entries.length)return '<section class="walletHint">'+ico('bill')+'<span>'+(plans.length?t('برای دیدن تاریخچه، اسمت رو در هر دورهمی انتخاب کن. اگر خرجی برای تو ثبت شده باشه اینجا می‌بینی.','Select your name in each outing to see relevant expenses here.'):t('با اولین دورهمی، حساب‌وکتاب رو شروع کن.','Start tracking with an outing.'))+'</span>'+action(t('دورهمی‌ها','Outings'),'page','sub',1)+'</section>'
+ const rows=entries.sort((a,b)=>(b.c.at||0)-(a.c.at||0)).map(({c,plan,share,paid})=>{
+  const date=c.at?new Date(c.at).toLocaleDateString(locale()):''
+  const delta=paid-share
+  return '<div class="entry row"><i class="'+(paid?'credit':'')+'">'+ico(paid?'wallet':'bill')+'</i><span><b>'+esc(c.name)+'</b><small>'+esc(plan)+(date?' · '+date:'')+'</small><small>'+t('سهم من ','Share ')+cash(share)+'</small></span><strong class="'+(delta>0?'good':delta<0?'bad':'')+'">'+(delta>0?t('طلب ','Due '):delta<0?t('بدهی ','Owe '):'')+cash(Math.abs(delta))+(paid?'<small>'+t('پرداختم ','Paid ')+cash(paid)+'</small>':'')+'</strong></div>'
+ })
+ return '<section class="activity">'+rows.slice(0,5).join('')+(rows.length>5?'<details><summary>'+t('نمایش بقیه','Show more')+' · '+num(rows.length-5)+'</summary>'+rows.slice(5).join('')+'</details>':'')+'</section>'
+}
 function wallet(){
- let owed=0,due=0,shares=[]
+ let owed=0,due=0,shares=[],entries=[]
  const rows=plans.map((p,i)=>{
   const me=localStorage.getItem(identity(p)),pos=p.people.indexOf(me)
   const amount=pos<0?0:calculate(p).balances[pos]
   if(pos>=0)for(const c of p.costs){
    const j=c.ids.indexOf(pos),n=c.ids.length
-   if(j>=0)shares.push({...c,amount:Math.floor(c.amount/n)+Number(j<c.amount%n)})
+   const share=j<0?0:Math.floor(c.amount/n)+Number(j<c.amount%n)
+   if(j>=0)shares.push({...c,amount:share})
+   if(c.payer===pos||j>=0)entries.push({c,plan:p.name,share,paid:c.payer===pos?c.amount:0})
   }
   if(amount>0)due+=amount;else owed-=amount
   return '<section><div class="row"><b>'+esc(p.name)+'</b><span class="'+(amount<0?'bad':'good')+'">'+(pos<0?'':(amount<0?t('بدهی ','Owe '):amount>0?t('طلب ','Due '):'')+cash(Math.abs(amount)))+'</span></div>'+(p.people.length?'<select aria-label="'+t('اسم من','My name')+'" data-me="'+i+'"><option value="">'+t('اسم خودت رو انتخاب کن','Choose your name')+'</option>'+p.people.map((s,j)=>'<option value="'+j+'" '+(j===pos?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'')+action(t('دیدن تسویه','Settlement'),'settlement','sub',i)+'</section>'
  }).join('')
- return '<h2>'+t('کیف پول من','My wallet')+'</h2><section class="net">'+(due>owed?t('طلب خالص','Net due'):owed>due?t('بدهی خالص','Net owed'):t('مانده خالص','Net balance'))+'<b>'+cash(Math.abs(due-owed))+'</b></section><div class="money"><section>'+t('طلب من','Due to me')+'<b class="good">'+cash(due)+'</b></section><section>'+t('بدهی من','I owe')+'<b class="bad">'+cash(owed)+'</b></section></div><small>'+t('فقط دورهمی‌های همین بخش که اسمت رو توشون انتخاب کردی حساب می‌شن. انتخابت روی این گوشی می‌مونه.','Only selected names in this mode count. Selections stay on this device.')+'</small>'+chart(shares,true)+rows
+ return '<h2>'+t('کیف پول من','My wallet')+'</h2><section class="net">'+ico("wallet")+(due>owed?t('طلب خالص','Net due'):owed>due?t('بدهی خالص','Net owed'):t('مانده خالص','Net balance'))+'<b>'+cash(Math.abs(due-owed))+'</b></section><div class="money"><section>'+t('طلب من','Due to me')+'<b class="good">'+cash(due)+'</b></section><section>'+t('بدهی من','I owe')+'<b class="bad">'+cash(owed)+'</b></section></div>'+chart(shares,true)+'<h2>'+t('تاریخچه تراکنش‌ها','Transaction history')+'</h2>'+activity(entries)+(rows?'<h2>'+t('حساب هر دورهمی','Outing balances')+'</h2><small>'+t('انتخاب اسمت روی این گوشی ذخیره می‌شه.','Name selections stay on this device.')+'</small>'+rows:'')
 }
 root.onchange=e=>{
  const el=e.target
@@ -721,7 +782,13 @@ root.onchange=e=>{
  render()
 }
 function profile(){
- return bio()+'<section><h2>'+t('پروفایل','Profile')+'</h2><p>'+(cloud?esc(user.name):t('حالت روی گوشی','Device mode'))+'</p><small>'+num(plans.length)+t(' دورهمی',' outings')+'</small>'+action(t('تغییر تم روشن / تاریک','Toggle light / dark'),'theme','cta')+action(t('زبان · English','Language · فارسی'),'lang','sub')+(cloud?action(t('خروج','Sign out'),'logout','sub bad'):action(t('ورود به حساب مشترک','Sign in'),'online','sub'))+'</section>'
+ const dark=document.documentElement.className!=='light'
+ const setting=(cmd,icon,label,extra='',attrs='')=>'<button type="button" class="setting '+(cmd==='logout'?'exit':'')+'" data-cmd="'+cmd+'" '+attrs+'><i>'+ico(icon)+'</i><span>'+label+'</span>'+extra+'</button>'
+ return bio()+'<section class="prefs">'+
+ setting('theme','moon',t('حالت تاریک','Dark mode'),'<span class="lever"></span>','role="switch" aria-checked="'+dark+'"')+
+ setting('lang','globe',t('زبان برنامه','Language'),'<small>'+t('فارسی · English','English · فارسی')+'</small>')+
+ setting('page','calendar',t('دورهمی‌های من','My outings'),'<small>'+num(plans.length)+'</small>','data-i="1"')+'</section><section class="prefs">'+
+ (cloud?setting('logout','logout',t('خروج از حساب','Sign out')):setting('online','cloud',t('ورود به حساب مشترک','Sign in to Shared')))+'</section>'
 }
 function action(label,cmd,cls='sub',i=''){
  return '<button type="button" class="'+cls+'" data-cmd="'+cmd+'" data-i="'+i+'">'+label+'</button>'
@@ -787,7 +854,11 @@ function render(){dirty=false
    if(p.costs.length)html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
   }
  }
- root.innerHTML=html+(!p?dock():'')+'<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 7.0</small></footer>'
+ const previous=root.querySelector?.('.scroll71')?.scrollTop||0
+ html+='<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 7.1</small></footer>'
+ root.innerHTML=p?html:'<div class="scroll71">'+html+'</div>'+dock()
+ const pane=root.querySelector?.('.scroll71')
+ if(pane&&previous)pane.scrollTop=previous
  status()
 }
 function details(p){
@@ -833,7 +904,7 @@ root.onclick=async e=>{
  }
  case 'open':ballot=null;idx=i;tab=plans[i].people.length?1:0;edit=-1;break
  case 'back':idx=-1;break
- case 'tab':tab=i;edit=-1;if(tab===3){render();window.scrollTo(0,0);return pollCall()}break
+ case 'tab':tab=i;edit=-1;if(tab===3){render();goTop();return pollCall()}break
  case 'edit':edit=i;break
  case 'delete':
   if(!confirm(t('این خرج حذف بشه؟','Delete expense?')))return
@@ -855,7 +926,7 @@ root.onclick=async e=>{
   return
  }
  }
- render();window.scrollTo(0,0)
+ render();goTop()
 }
 root.onsubmit=async e=>{
  e.preventDefault()
@@ -900,7 +971,7 @@ root.onsubmit=async e=>{
   const amount=Number(raw),ids=f.getAll('ids').map(Number)
   if(!/^\d+$/.test(raw)||amount<1||!Number.isSafeInteger(amount+calculate(p).total-(p.costs[edit]?.amount||0)))return alert(t('مبلغ صحیح و مثبت وارد کن','Enter a valid whole amount'))
   if(!ids.length)return alert(t('حداقل یک نفر رو انتخاب کن','Select at least one person'))
-  const cost={name,amount,ids,category:f.get("category")||groupOf({name}),payer:Number(f.get('payer'))}
+  const cost={name,amount,ids,at:edit<0?Date.now():p.costs[edit]?.at,category:f.get("category")||groupOf({name}),payer:Number(f.get('payer'))}
   if(edit<0)p.costs.unshift(cost)
   else p.costs[edit]=cost
   edit=-1
