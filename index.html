@@ -200,9 +200,27 @@ button.sub+button.sub{margin-inline-start:4px}
  @keyframes roll{from{transform:rotate(0)}to{transform:rotate(var(--stop))}}
  @keyframes pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.09)}100%{opacity:1;transform:scale(1)}}
 }
+body{background:radial-gradient(ellipse at 80% 0,#8271e519,transparent 380px),var(--base)}
+#status{color:var(--mint)}header .row{gap:6px}
+[data-cmd=inbox]{position:relative;padding:0;width:44px}
+[data-count]:after{content:attr(data-count);background:#ffb798;position:absolute;inset-inline-end:-3px;top:-3px;min-width:19px;border-radius:20px;font-size:12px;color:#22142c}
+#update7:not(:empty){position:fixed;top:calc(10px + env(safe-area-inset-top));inset-inline:6%;margin:auto;max-width:480px;z-index:20;background:#baf7de;color:#17233a;padding:14px;border-radius:18px;box-shadow:0 12px 32px #0004;pointer-events:none;overflow-wrap:anywhere}
+.bio{background:linear-gradient(125deg,#8b68e423,transparent),var(--panel)}.bio .row{justify-content:start;padding:5px 0 12px}.bio .avatar,.bio .portrait{width:62px;height:62px;font-size:24px}.portrait,.thumb{width:40px;height:40px;border-radius:50%;object-fit:cover}.thumb{width:58px;height:58px;border-radius:16px}
+.manage summary,.picker{display:flex;align-items:center;gap:8px;color:var(--lilac);font-weight:600;cursor:pointer}
+.manage{margin:8px 0}.manage summary{justify-content:center}.manage form,.calendar{padding:14px;background:var(--panel);border-radius:20px}
+.picker{position:relative;background:#9982ff20;border-radius:14px;min-height:48px;justify-content:center;margin:10px 0;overflow:hidden;padding:7px}.picker input{position:absolute;inset:0;opacity:0;margin:0;height:100%}.picker:focus-within{outline:2px solid var(--mint)}
+.hero.photo{color:white;background:#211b37}.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.photo:after{display:block;position:absolute;inset:0;width:auto;height:auto;background:linear-gradient(0deg,#110d27ee,#13102955),linear-gradient(90deg,transparent,#19102699);border:none;box-shadow:none;border-radius:0}.hero.photo .copy{width:100%}.photo .total,.photo .metric{color:white}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px;margin:12px 0}.days button,.light .days button{position:relative;background:transparent;color:inherit;padding:0;min-height:40px;font-size:15px}.days .today{box-shadow:inset 0 0 0 1px var(--lilac)}.days button.chosen,.light .days button.chosen{background:#ccbaff;color:#231937}.dated:after{content:"";position:absolute;bottom:3px;left:calc(50% - 2px);width:5px;height:5px;border-radius:100%;background:var(--mint)}.chosen.dated:after{background:#47327c}
+.upcoming b,.upcoming .ico{color:var(--mint);font-size:14px}.upcoming .ico{width:26px;height:26px}
+.net{background:linear-gradient(110deg,#a4f3d9,#b6dafe);color:#182342;position:relative;overflow:hidden;padding:21px}.net b{font-size:25px;display:block}.net:before{content:"";position:absolute;width:135px;height:135px;border:21px double #ffffff52;border-radius:50%;inset-inline-end:-48px;top:-25px;pointer-events:none}
+.chart{display:grid;grid-template-columns:30% 1fr;align-items:center;gap:16px}.ring{aspect-ratio:1;border-radius:100%;display:grid;place-items:center;max-width:134px}.ring strong{width:75%;aspect-ratio:1;border-radius:50%;background:var(--panel);display:flex;flex-direction:column;justify-content:center;align-items:center;line-height:1.3}
+.legend{display:flex;align-items:center;gap:6px;font-size:14px;padding-block:5px;flex-wrap:wrap}.legend i{width:9px;height:9px;border-radius:50%}.legend b{margin-inline-start:auto;font-size:13px}
+@media(max-width:375px){header #status{display:none}.chart{gap:9px}.legend{font-size:13px}.money b{font-size:14px}.hero h1{font-size:20px}}
+@media(prefers-reduced-motion:no-preference){button{transition:transform .16s,background-color .2s}.scene{animation:rise7 .45s ease-out}@keyframes rise7{from{opacity:.3;bottom:-12px}}.ring{animation:appear .38s}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body><main id="root"></main>
+<body><div id="update7" role="status"></div><main id="root"></main>
 <script>
 const root=document.querySelector('#root'), key='doro-plans-v2'
 let en=localStorage.getItem('doro-language')==='en', idx=-1,tab=0,edit=-1
@@ -221,6 +239,7 @@ async function api(op,args={}){
 }
 function message(e){
  return ({
+ 422:t('این نام کاربری قبلاً انتخاب شده.','Username taken.'),
  401:t('کلید ورود درست نیست یا باید دوباره وارد بشی.','Check your key or sign in again.'),
  409:t('تغییر ثبت نشد. اطلاعات عوض شده یا دسترسی نداری. تازه‌سازی کن و دوباره بررسی کن.','Change rejected. Refresh to check access and latest changes.'),
  410:t('دعوت معتبر نیست یا قبلاً عضو شدی.','Invalid invitation or already joined.'),
@@ -230,7 +249,7 @@ function message(e){
  400:t('اطلاعات یا تعداد اعضا و خرج‌ها رو بررسی کن.','Check entries and group limits.')
  })[e]||t('ارتباط تأیید نشد. قبل از تلاش دوباره، تازه‌سازی کن.','Could not confirm. Refresh before retrying.')
 }
-function home(){
+function home(){clearFeed();document.querySelector("#update7").textContent="";selectedDay=""
  page=0;ballot=null
  cloud=false;plans=localPlans;idx=edit=-1;tab=0;mode=link=secret='';user=null
 }
@@ -313,8 +332,8 @@ function account(p){
  if(pending)h+='<section>'+t('دعوت به دورهمی داری. ','You have an invitation. ')+(cloud?action(t('پیوستن به دورهمی','Join outing'),'join'):t('اول وارد بخش مشترک شو.','Sign in to Shared first.'))+action(t('رد دعوت','Dismiss'),'dismiss')+'</section>'
  if(mode==='auth')return h+'<section><h2>'+t('حساب جدید','New account')+'</h2><form id="signup"><input required name="title" maxlength="35" placeholder="'+t('اسم نمایشی','Display name')+'"><button>'+t('ساخت حساب','Create account')+'</button></form><h2>'+t('قبلاً حساب ساختی؟','Already registered?')+'</h2><form id="signin"><input required dir="ltr" type="password" name="title" autocomplete="current-password" placeholder="'+t('کلید شخصی','Personal key')+'"><button>'+t('ورود','Sign in')+'</button></form></section>'
  if(secret)return '<section><h2>'+t('کلید شخصی ورود','Personal sign-in key')+'</h2><p>'+t('فقط همین بار نشون داده می‌شه. در برنامه Passwords ذخیره کن. بازیابی نداره و هر کس این کلید رو داشته باشه به حسابت دسترسی داره.','Shown once. Save in Passwords. No recovery. Anyone with this key can access your account.')+'</p><input readonly dir="ltr" value="'+secret+'">'+action(t('کپی کلید','Copy key'),'copy')+action(t('ذخیره کردم، ادامه','Saved, continue'),'continue','dark')+'</section>'
- if(!cloud||page===3)return h
- h+='<div class="profile">'+avatar(user.name,1)+'<b>'+esc(user.name)+'</b>'+refreshButton()+action(t('خروج','Sign out'),'logout')+'</div>'
+ if(!cloud||page===3||page===4)return h
+ h+='<div class="profile">'+(pic(user.photo)||avatar(user.name,1))+'<b>'+esc(user.name)+(user.handle?'<small>@'+esc(user.handle)+'</small>':'')+'</b>'+refreshButton()+action(t('خروج','Sign out'),'logout')+'</div>'
  return h
 }
 async function cloudAction(cmd,p){
@@ -478,12 +497,14 @@ async function pollCall(action='read',extra={},quiet=false){
  try{
   const data=await api('poll',{id:p.id,action,version:old?.version,round:old?.round,...extra})
   if(seq!==requestNo||plans[idx]!==p||tab!==3)return
+  if(quiet&&editing())return
   if(quiet&&data.version===old.version&&data.size===old.size)return
+  if(action==='start')seenRounds[p.id]=data.round
   ballot={...data,id:p.id,offset:(data.serverTime||Date.now())-Date.now()}
   const pane=document.querySelector('#pollPane')
   if(pane){
    const celebrate=data.history.length&&data.history[0].round!==old?.history[0]?.round&&(action==='spin'||action==='close'||old?.active)
-   pane.innerHTML=polls(p,celebrate)
+   dirty=false;pane.innerHTML=polls(p,celebrate)
    if(celebrate)pane.scrollIntoView?.({block:'start'})
   }
   if(data.late)alert(t('مهلت تموم شده و تغییر ثبت نشد.','Poll ended before this change.'))
@@ -495,7 +516,7 @@ async function pollCall(action='read',extra={},quiet=false){
  }finally{if(!quiet){busy=false;root.inert=false}}
 }
 setInterval(async()=>{
- if(!checking&&!document.hidden&&tab===3&&plans[idx]?.id===ballot?.id&&ballot&&(ballot.active||(!plans[idx]?.mine&&!document.querySelector('#idea input')?.value&&document.activeElement?.tagName!=='INPUT'))&&!busy){
+ if(!editing()&&!checking&&!document.hidden&&tab===3&&plans[idx]?.id===ballot?.id&&ballot&&(ballot.active||(!plans[idx]?.mine&&!document.querySelector('#idea input')?.value&&document.activeElement?.tagName!=='INPUT'))&&!busy){
   checking=true
   try{await pollCall('read',{},true)}finally{checking=false}
  }
@@ -526,6 +547,149 @@ Object.assign(paths,{
 function category(s){
  return /کافه|قهوه|coffee|cafe/i.test(s)?'cafe':/رستوران|شام|غذا|ناهار|dinner|lunch|restaurant/i.test(s)?'food':/بازی|بولینگ|تفریح|گیم|game|fun|bowling/i.test(s)?'fun':'tent'
 }
+Object.assign(paths,{
+ bell:'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3ZM10 21h4',
+ calendar:'M3 5h18v16H3ZM7 3v4m10-4v4M3 10h18M8 15h2m4 0h2',
+ cam:'M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0'
+})
+const groups=['food','ride','stay','fun','other']
+function groupName(k){
+ const i=groups.indexOf(k)
+ return t(['خوراک','رفت‌وآمد','اقامت','تفریح','سایر'],['Food','Travel','Stay','Fun','Other'])[i<0?4:i]
+}
+function groupOf(c){
+ if(groups.includes(c.category))return c.category
+ if(/تاکسی|بنزین|اسنپ|uber|taxi|gas/i.test(c.name))return 'ride'
+ if(/هتل|ویلا|اجاره|hotel|rent/i.test(c.name))return 'stay'
+ return ({cafe:'food',food:'food',fun:'fun'})[category(c.name)]||'other'
+}
+function chart(costs,personal=false){
+ const amounts=groups.map(()=>0)
+ for(const c of costs)amounts[groups.indexOf(groupOf(c))]+=c.amount
+ const total=amounts.reduce((a,b)=>a+b,0)
+ if(!total)return ''
+ let sum=0,stops=[],rows=''
+ amounts.forEach((v,i)=>{
+  if(!v)return
+  const start=sum;sum+=v/total*100
+  stops.push(palette[i]+' '+start+'% '+sum+'%')
+  rows+='<div class="legend"><i style="background:'+palette[i]+'"></i>'+groupName(groups[i])+'<b>'+cash(v)+'</b></div>'
+ })
+ return '<section><h2>'+(personal?t('سهم من به تفکیک دسته','My share by category'):t('خرج‌ها به تفکیک دسته','Group spending'))+'</h2><div class="chart"><div class="ring" style="background:conic-gradient('+stops.join(',')+')"><strong>'+num(costs.length)+'<small>'+t('خرج','items')+'</small></strong></div><div>'+rows+'</div></div></section>'
+}
+function picker(label,k){
+ return '<label class="picker">'+ico('cam')+'<span>'+label+'</span>'+'<input type="file" accept="image/*" name="'+k+'"></label>'
+}
+function pic(url,cls='portrait'){
+ return /^data:image\/jpeg;base64,/.test(url)?'<img alt="" class="'+cls+'" src="'+esc(url)+'">':''
+}
+async function resizeImage(file,wide){
+ if(!file)return ''
+ if(file.size>25000000)throw 413
+ const img=new Image(),url=URL.createObjectURL(file)
+ try{
+  img.src=url;await img.decode()
+  const canvas=document.createElement('canvas'),ratio=wide?2:1
+  const w=Math.min(img.naturalWidth,img.naturalHeight*ratio),h=w/ratio
+  for(let width=wide?840:320;width>=120;width=Math.floor(width*.75)){
+   canvas.width=width;canvas.height=Math.round(width/ratio)
+   canvas.getContext('2d').drawImage(img,(img.naturalWidth-w)/2,(img.naturalHeight-h)/2,w,h,0,0,width,canvas.height)
+   const photo=canvas.toDataURL('image/jpeg',.78)
+   if(photo.length<=38000&&photo.startsWith('data:image/jpeg'))return photo
+  }
+  throw 413
+ }finally{URL.revokeObjectURL(url)}
+}
+const myProfile=()=>cloud?user:JSON.parse(localStorage.getItem('doro-profile7')||'{}')
+function bio(){
+ const u=myProfile()
+ return '<section class="bio"><div class="row">'+(pic(u.photo)||avatar(u.name||'D',1))+'<div><b>'+esc(u.name||t('پروفایل من','My profile'))+'</b><small dir="ltr">'+(u.handle?'@'+esc(u.handle):'DORO')+'</small></div></div><details><summary>'+t('ویرایش پروفایل','Edit profile')+'</summary><form id="bio">'+picker(t('انتخاب عکس','Choose photo'),'photo')+(u.photo?'<label><input type="checkbox" name="clear">'+t('حذف عکس','Remove photo')+'</label>':'')+'<label>'+t('نام نمایشی','Display name')+'<input name="title" maxlength="35" required value="'+esc(u.name||'')+'"></label><label>'+t('نام کاربری · ۳ تا ۲۴ حرف انگلیسی، عدد یا _','Username · 3–24 letters, numbers or _')+'<input name="handle" pattern="[a-zA-Z0-9_]{3,24}" maxlength="24" dir="ltr" autocapitalize="none" value="'+esc(u.handle||'')+'"></label><button>'+t('ذخیره پروفایل','Save profile')+'</button></form></details></section>'
+}
+function manage(p){
+ if(cloud&&!p.mine)return ''
+ return '<details class="manage"><summary>'+ico('calendar')+t('تاریخ، محل و عکس دورهمی','Date, place & cover')+'</summary><form id="manage"><label>'+t('تاریخ','Date')+'<input type="date" name="date" value="'+esc(p.date||'')+'"></label><label>'+t('محل قرار','Location')+'<input name="place" maxlength="100" value="'+esc(p.place||'')+'"></label>'+picker(t('انتخاب کاور','Choose cover'),'cover')+(p.cover?'<label><input type="checkbox" name="clear">'+t('حذف کاور','Remove cover')+'</label>':'')+'<button>'+t('ذخیره','Save')+'</button></form></details>'
+}
+let cursor=new Date(),selectedDay=''
+function isoDay(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function move(d,n){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)}
+function dayNumber(d){return Number(d.toLocaleDateString(en?'en-US':'en-US-u-ca-persian',{day:'numeric'}))}
+function monthStart(){return move(cursor,1-dayNumber(cursor))}
+function calendar(){
+ let d=monthStart(),html='<section class="calendar"><div class="row">'+action(t('قبلی','Prev'),'month','sub',-1)+'<b>'+d.toLocaleDateString(locale(),{month:'long',year:'numeric'})+'</b>'+action(t('بعدی','Next'),'month','sub',1)+'</div><div class="days">'
+ html+=t(['ش','ی','د','س','چ','پ','ج'],['Su','Mo','Tu','We','Th','Fr','Sa']).map(s=>'<small>'+s+'</small>').join('')+'<i></i>'.repeat((d.getDay()+(en?0:1))%7)
+ const today=isoDay(new Date()),dates=new Set(plans.map(x=>x.date))
+ do{
+  const k=isoDay(d)
+  html+='<button type="button" aria-label="'+d.toLocaleDateString(locale())+'" data-cmd="day" data-day="'+k+'" class="'+(k===selectedDay?'chosen ':'')+(k===today?'today ':'')+(dates.has(k)?'dated':'')+'">'+num(dayNumber(d))+'</button>'
+  d=move(d,1)
+ }while(dayNumber(d)!==1)
+ return html+'</div><div class="row"><small>'+t('نقطه یعنی دورهمی داری','Dots mark outings')+'</small>'+action(t('امروز','Today'),'today')+'</div></section>'
+}
+function upcoming(){
+ const next=plans.filter(x=>x.date>=isoDay(new Date())).sort((a,b)=>a.date.localeCompare(b.date))[0]
+ if(!next)return ''
+ const d=new Date(next.date+'T12:00')
+ return action(ico('calendar')+'<span><small>'+t('قرار بعدی','Next outing')+'</small>'+esc(next.name)+'</span><b>'+d.toLocaleDateString(locale(),{day:'numeric',month:'long'})+'</b>','open','card upcoming',plans.indexOf(next))
+}
+
+let feed=[],seenRounds={},syncing=false,dirty=false,unread=0
+function clearFeed(){feed=[];seenRounds={};unread=0}
+function inbox(){
+ return '<section><div class="row"><b>'+t('اعلان‌های این نشست','Session updates')+'</b>'+action(t('بستن','Close'),'page','sub',0)+'</div>'+(feed.length?feed.map(x=>action(ico(x.vote?'vote':'bill')+'<span>'+esc(x.title)+'<small>'+(x.vote?t('رأی‌گیری شروع شد','Poll started'):t('خرج تازه ثبت شد','New expense'))+' · '+x.time.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'})+'</small></span>',x.vote?'noticePoll':'notice','card',plans.findIndex(p=>p.id===x.id))).join(''):'<p>'+t('هنوز خبر تازه‌ای نیست.','Nothing new yet.')+'</p>')+'</section>'
+}
+function editing(){
+ return dirty||edit>=0||link||document.activeElement?.matches?.('input,select,textarea')||root.querySelector?.('details[open],#create:not([hidden]),#invite:not([hidden])')?.nodeType===1
+}
+function note(p,vote){
+ feed.unshift({id:p.id,title:p.name,time:new Date(),vote});feed.length=Math.min(feed.length,25)
+ unread++
+ const bell=document.querySelector('[data-cmd="inbox"]')
+ if(bell)bell.dataset.count=num(unread)
+ const toast=document.querySelector('#update7')
+ if(toast){
+  clearTimeout(toast.timer)
+  toast.textContent=p.name+' · '+(vote?t('رأی‌گیری شروع شد','Poll started'):t('خرج تازه ثبت شد','New expense'))
+  toast.timer=setTimeout(()=>{toast.textContent=''},6000)
+ }
+}
+async function sync(){
+ if(syncing||busy||!cloud||secret||mode||document.hidden||!navigator.onLine)return
+ const owner=user,prev=plans,baseline=backup
+ const valid=()=>cloud&&user===owner&&plans===prev&&baseline===backup&&!busy
+ syncing=true
+ try{
+  const {results}=await api('pulse')
+  if(!valid())return
+  const changed=results.length!==prev.length||results.some((r,i)=>prev[i]?.id!==r.id||prev[i].revision!==r.revision||prev[i].members!==r.members)
+  const data=changed?await api('list'):null
+  if(!valid())return
+  const p=plans[idx],r=results.find(x=>x.id===p?.id)
+  for(const x of results){
+   const plan=prev.find(o=>o.id===x.id)
+   if(plan&&x.live&&seenRounds[x.id]!==x.round)note(plan,true)
+   seenRounds[x.id]=x.round
+  }
+  if(data&&data.user.id===owner.id){
+   if(editing()&&(!p||r))return
+   for(const x of data.plans){
+    const old=prev.find(o=>o.id===x.id)
+    if(old&&x.costs.length>old.costs.length)note(x,false)
+   }
+   plans=data.plans;backup=JSON.stringify(plans);idx=plans.findIndex(x=>x.id===p?.id)
+   if(idx<0){edit=-1;tab=0;link=''}
+   feed=feed.filter(n=>plans.some(o=>o.id===n.id))
+   render()
+  }
+  if(r&&tab===3&&idx>=0&&!editing()&&r.pv!==(ballot?.version??-1))await pollCall('read',{},!!ballot)
+ }catch(e){if(e===401&&valid()){home();mode='auth';render()}}
+ finally{syncing=false}
+}
+root.oninput=e=>{if(e.target.form)dirty=true}
+setInterval(sync,20000)
+addEventListener('focus',sync)
+addEventListener('online',sync)
+
+
 function dock(){
  return '<aside>'+[t('خانه','Home'),t('دورهمی‌ها','Outings'),t('کیف پول','Wallet'),t('پروفایل','Profile')].map((s,i)=>action(ico(['home','people','wallet','profile'][i])+s,'page',page===i?'current':'',i)).join('')+'</aside>'
 }
@@ -533,17 +697,22 @@ function identity(p){
  return 'doro-me-'+(cloud?user.id+'-'+p.id:'device-'+p.created+'-'+p.name)
 }
 function wallet(){
- let owed=0,due=0
+ let owed=0,due=0,shares=[]
  const rows=plans.map((p,i)=>{
   const me=localStorage.getItem(identity(p)),pos=p.people.indexOf(me)
   const amount=pos<0?0:calculate(p).balances[pos]
+  if(pos>=0)for(const c of p.costs){
+   const j=c.ids.indexOf(pos),n=c.ids.length
+   if(j>=0)shares.push({...c,amount:Math.floor(c.amount/n)+Number(j<c.amount%n)})
+  }
   if(amount>0)due+=amount;else owed-=amount
   return '<section><div class="row"><b>'+esc(p.name)+'</b><span class="'+(amount<0?'bad':'good')+'">'+(pos<0?'':(amount<0?t('بدهی ','Owe '):amount>0?t('طلب ','Due '):'')+cash(Math.abs(amount)))+'</span></div>'+(p.people.length?'<select aria-label="'+t('اسم من','My name')+'" data-me="'+i+'"><option value="">'+t('اسم خودت رو انتخاب کن','Choose your name')+'</option>'+p.people.map((s,j)=>'<option value="'+j+'" '+(j===pos?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'')+action(t('دیدن تسویه','Settlement'),'settlement','sub',i)+'</section>'
  }).join('')
- return '<h2>'+t('کیف پول من','My wallet')+'</h2><div class="money"><section>'+t('طلب من','Due to me')+'<b class="good">'+cash(due)+'</b></section><section>'+t('بدهی من','I owe')+'<b class="bad">'+cash(owed)+'</b></section></div><small>'+t('فقط دورهمی‌های همین بخش که اسمت رو توشون انتخاب کردی حساب می‌شن. انتخابت روی این گوشی می‌مونه.','Only selected names in this mode count. Selections stay on this device.')+'</small>'+rows
+ return '<h2>'+t('کیف پول من','My wallet')+'</h2><section class="net">'+(due>owed?t('طلب خالص','Net due'):owed>due?t('بدهی خالص','Net owed'):t('مانده خالص','Net balance'))+'<b>'+cash(Math.abs(due-owed))+'</b></section><div class="money"><section>'+t('طلب من','Due to me')+'<b class="good">'+cash(due)+'</b></section><section>'+t('بدهی من','I owe')+'<b class="bad">'+cash(owed)+'</b></section></div><small>'+t('فقط دورهمی‌های همین بخش که اسمت رو توشون انتخاب کردی حساب می‌شن. انتخابت روی این گوشی می‌مونه.','Only selected names in this mode count. Selections stay on this device.')+'</small>'+chart(shares,true)+rows
 }
 root.onchange=e=>{
  const el=e.target
+ if(el.type==='file'&&el.files?.length){el.parentElement.querySelector('span').textContent=t('عکس انتخاب شد · تغییر','Photo selected · Change');return}
  if(el.name==='skip')return filterIdeas(el.form)
  if(el.dataset.me===undefined)return
  const p=plans[Number(el.dataset.me)]
@@ -552,7 +721,7 @@ root.onchange=e=>{
  render()
 }
 function profile(){
- return '<section><h2>'+t('پروفایل','Profile')+'</h2><p>'+(cloud?esc(user.name):t('حالت روی گوشی','Device mode'))+'</p><small>'+num(plans.length)+t(' دورهمی',' outings')+'</small>'+action(t('تغییر تم روشن / تاریک','Toggle light / dark'),'theme','cta')+action(t('زبان · English','Language · فارسی'),'lang','sub')+(cloud?action(t('خروج','Sign out'),'logout','sub bad'):action(t('ورود به حساب مشترک','Sign in'),'online','sub'))+'</section>'
+ return bio()+'<section><h2>'+t('پروفایل','Profile')+'</h2><p>'+(cloud?esc(user.name):t('حالت روی گوشی','Device mode'))+'</p><small>'+num(plans.length)+t(' دورهمی',' outings')+'</small>'+action(t('تغییر تم روشن / تاریک','Toggle light / dark'),'theme','cta')+action(t('زبان · English','Language · فارسی'),'lang','sub')+(cloud?action(t('خروج','Sign out'),'logout','sub bad'):action(t('ورود به حساب مشترک','Sign in'),'online','sub'))+'</section>'
 }
 function action(label,cmd,cls='sub',i=''){
  return '<button type="button" class="'+cls+'" data-cmd="'+cmd+'" data-i="'+i+'">'+label+'</button>'
@@ -560,28 +729,36 @@ function action(label,cmd,cls='sub',i=''){
 function status(){
  document.querySelector('#status').textContent=navigator.onLine?t('● آنلاین','● Online'):t('● آفلاین','● Offline')
 }
-function render(){
+function render(){dirty=false
  document.documentElement.className=localStorage.getItem('doro-theme')==='light'?'light':''
  if(idx<0)ballot=null
  document.documentElement.lang=en?'en':'fa'
  document.documentElement.dir=en?'ltr':'rtl'
  const p=plans[idx]
- let html='<header><div class="logo"><i></i>DORO</div><div class="row"><small id="status"></small>'+(secret?'':action(t('EN','فارسی'),'lang'))+'</div></header>'
+ let html='<header><div class="logo"><i></i>DORO</div><div class="row"><small id="status"></small>'+(cloud&&!secret?'<button class="sub round" data-cmd="inbox" aria-label="'+t('اعلان‌ها','Notifications')+'" '+(unread?'data-count="'+num(unread)+'"':'')+'>'+ico('bell')+'</button>':'')+(secret?'':action(t('EN','فارسی'),'lang'))+'</div></header>'
+ if(!p&&page===0&&!cloud&&!mode&&!secret&&myProfile().name)html+='<h2 class="greet">'+t('سلام ','Hi ')+esc(myProfile().name)+' 👋</h2>'
  if(!p&&cloud&&page===0)html+='<h2 class="greet">'+t('سلام ','Hi ')+esc(user.name)+' 👋</h2>'
  html+=account(p)
  if(mode||secret){root.innerHTML=html;status();return}
- if(!p&&page===2)html+=wallet()
+ if(!p&&page===4)html+=inbox()
+ else if(!p&&page===2)html+=wallet()
  else if(!p&&page===3)html+=profile()
  else if(!p){
-  if(page===1)html+=action(ico('plus')+t('دورهمی جدید','New outing'),'new','cta')
+  if(page===1)html+=calendar()+action(ico('plus')+t('دورهمی جدید','New outing'),'new','cta')
   else html+='<section class="hero landing">'+scene+'<h1>'+t('کجا بریم؟','Where to next?')+'</h1><p>'+t('یه قرار بساز و حساب دنگ‌ها رو بسپر به دورو.','Plan a day out and split the bill with DORO.')+'</p>'+action(ico('plus')+t('دورهمی جدید','New outing'),'new','dark')+'</section>'
-  html+='<section id="create" hidden><form id="plan"><label>'+t('اسم دورهمی','Outing name')+'<input name="title" required maxlength="70" placeholder="'+t('مثلاً سفر شمال','Beach trip')+'"></label><label>'+t('تاریخ (اختیاری)','Date (optional)')+'<input name="date" type="date"></label><label>'+t('محل قرار (اختیاری)','Meeting place (optional)')+'<input name="place" maxlength="100"></label><button>'+t('ساخت دورهمی','Create outing')+'</button></form></section>'
-  html+='<h2>'+t('دورهمی‌های من','My outings')+' · '+num(plans.length)+'</h2>'
-  plans.forEach((x,i)=>html+=action('<i class="tile c'+i%5+'">'+ico(category(x.name))+'</i><span>'+esc(x.name)+'<small>'+details(x)+' · '+cash(calculate(x).total)+'</small></span>'+t('←','→'),'open','card',i))
-  if(!plans.length)html+='<section class="muted">'+t('اولین دورهمی رو بساز تا بتونی دوستات رو اضافه کنی.','Create your first outing to add friends.')+'</section>'
+  html+='<section id="create" hidden><form id="plan"><label>'+t('اسم دورهمی','Outing name')+'<input name="title" required maxlength="70" placeholder="'+t('مثلاً سفر شمال','Beach trip')+'"></label><label>'+t('تاریخ (اختیاری)','Date (optional)')+'<input name="date" type="date" value="'+(page===1?selectedDay:'')+'"></label><label>'+t('محل قرار (اختیاری)','Meeting place (optional)')+'<input name="place" maxlength="100"></label><button>'+t('ساخت دورهمی','Create outing')+'</button></form></section>'
+  if(!page)html+=upcoming()
+  const day=page===1&&selectedDay
+  const listing=plans.map((x,i)=>({x,i})).filter(({x})=>!day||x.date===day)
+  if(day)html+='<div class="row"><b>'+new Date(day+'T12:00').toLocaleDateString(locale())+'</b>'+action(t('همه تاریخ‌ها','All dates'),'allDays')+'</div>'
+  html+='<h2>'+t('دورهمی‌های من','My outings')+' · '+num(listing.length)+'</h2>'
+  listing.forEach(({x,i})=>html+=action((pic(x.cover,'thumb')||'<i class="tile c'+i%5+'">'+ico(category(x.name))+'</i>')+'<span>'+esc(x.name)+'<small>'+details(x)+' · '+cash(calculate(x).total)+'</small></span>'+t('←','→'),'open','card',i))
+  if(day&&!listing.length)html+='<section>'+t('برای این روز قراری نداری.','No plans on this date.')+'</section>'
+  else if(!plans.length)html+='<section class="muted">'+t('اولین دورهمی رو بساز تا بتونی دوستات رو اضافه کنی.','Create your first outing to add friends.')+'</section>'
  }else{
   const {total,balances,transfers}=calculate(p)
-  html+='<section class="hero '+(num(total).length>10?'big':'')+'">'+scene+'<div class="copy"><h1>'+esc(p.name)+'</h1><p>'+details(p)+'</p><span class="metric">'+t('جمع خرج‌ها','Total spent')+'</span></div><b class="total">'+num(total)+' <em>'+t('تومان','Toman')+'</em></b></section>'
+  html+='<section class="hero '+(num(total).length>10?'big':'')+(p.cover?' photo':'')+'">'+(pic(p.cover,'cover')||scene)+'<div class="copy"><h1>'+esc(p.name)+'</h1><p>'+details(p)+'</p><span class="metric">'+t('جمع خرج‌ها','Total spent')+'</span></div><b class="total">'+num(total)+' <em>'+t('تومان','Toman')+'</em></b></section>'
+  if(tab===0)html+=manage(p)
   html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle'),...(cloud?[t('رأی‌گیری','Vote')]:[])].map((s,i)=>action(ico(['people','bill','swap','vote'][i])+s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
   if(tab===3&&cloud){
    html+='<div id="pollPane">'+polls(p)+'</div>'
@@ -593,7 +770,8 @@ function render(){
    if(!p.people.length)html+=action(t('اول اعضا رو اضافه کن','Add people first'),'tab','',0)
    else if(!p.costs.length||edit>=0)html+=expenseForm(p)
    else html+='<details><summary>'+t('＋ ثبت خرج جدید','＋ Add expense')+'</summary>'+expenseForm(p)+'</details><h2>'+t('خرج‌های ثبت‌شده','Expenses')+' · '+num(p.costs.length)+'</h2>'
-   p.costs.forEach((c,i)=>html+='<section><div class="row"><b>'+esc(c.name)+'</b><span class="good">'+cash(c.amount)+'</span></div><p>'+t('پرداخت‌کننده‌ ','Paid by ')+esc(p.people[c.payer])+'</p><small>'+t('برای ','For ')+esc(c.ids.map(j=>p.people[j]).join(t('، ', ', ')))+'</small><div class="chips">'+action(t('ویرایش','Edit'),'edit','sub',i)+action(t('حذف','Delete'),'delete','sub bad',i)+'</div></section>')
+   html+=chart(p.costs)
+   p.costs.forEach((c,i)=>html+='<section><div class="row"><b>'+esc(c.name)+'<small>'+groupName(groupOf(c))+'</small></b><span class="good">'+cash(c.amount)+'</span></div><p>'+t('پرداخت‌کننده‌ ','Paid by ')+esc(p.people[c.payer])+'</p><small>'+t('برای ','For ')+esc(c.ids.map(j=>p.people[j]).join(t('، ', ', ')))+'</small><div class="chips">'+action(t('ویرایش','Edit'),'edit','sub',i)+action(t('حذف','Delete'),'delete','sub bad',i)+'</div></section>')
   }else{
    if(!p.costs.length){
     html+=empty('bill',t('هنوز خرجی ثبت نشده','No expenses yet'),t('بعد از ثبت خرج، اینجا می‌بینی کی به کی چقدر بده.','Add an expense to see who owes whom.'),action(ico('plus')+(p.people.length?t('ثبت اولین خرج','Add first expense'):t('افزودن اعضا','Add people')),'tab','sub',p.people.length?1:0))
@@ -609,7 +787,7 @@ function render(){
    if(p.costs.length)html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
   }
  }
- root.innerHTML=html+(!p?dock():'')+'<footer>'+(cloud?t('برای دیدن تغییرات بقیه، تازه‌سازی کن. ویرایش فقط آنلاین انجام می‌شه.','Refresh for updates. Online editing only.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 6.0</small></footer>'
+ root.innerHTML=html+(!p?dock():'')+'<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 7.0</small></footer>'
  status()
 }
 function details(p){
@@ -620,7 +798,7 @@ function lines(p,transfers){
 }
 function expenseForm(p){
  const c=p.costs[edit]
- return '<section><form id="cost"><label>'+t('بابت چی؟','Expense')+'<input required maxlength="60" name="title" value="'+esc(c?.name||'')+'"></label><label>'+t('مبلغ به تومان','Amount in Toman')+'<input name="amount" required inputmode="numeric" value="'+(c?.amount||'')+'"></label><label>'+t('کی پرداخت کرد؟','Who paid?')+'<select name="payer">'+p.people.map((s,i)=>'<option value="'+i+'" '+(c?.payer===i?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'+t('بین چه کسانی تقسیم بشه؟','Split equally between')+'<div class="chips">'+p.people.map((s,i)=>'<label><input type="checkbox" name="ids" value="'+i+'" '+(!c||c.ids.includes(i)?'checked':'')+'>'+esc(s)+'</label>').join('')+'</div><button>'+(c?t('ذخیره تغییرات','Save changes'):t('＋ ثبت خرج','＋ Add expense'))+'</button></form>'+(c?action(t('لغو','Cancel'),'tab','sub',1):'')+'</section>'
+ return '<section><form id="cost"><label>'+t('بابت چی؟','Expense')+'<input required maxlength="60" name="title" value="'+esc(c?.name||'')+'"></label><label>'+t('مبلغ به تومان','Amount in Toman')+'<input name="amount" required inputmode="numeric" value="'+(c?.amount||'')+'"></label><label>'+t('دسته‌بندی','Category')+'<select name="category">'+groups.map(k=>'<option value="'+k+'" '+((c?groupOf(c):'other')===k?'selected':'')+'>'+groupName(k)+'</option>').join('')+'</select></label><label>'+t('کی پرداخت کرد؟','Who paid?')+'<select name="payer">'+p.people.map((s,i)=>'<option value="'+i+'" '+(c?.payer===i?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'+t('بین چه کسانی تقسیم بشه؟','Split equally between')+'<div class="chips">'+p.people.map((s,i)=>'<label><input type="checkbox" name="ids" value="'+i+'" '+(!c||c.ids.includes(i)?'checked':'')+'>'+esc(s)+'</label>').join('')+'</div><button>'+(c?t('ذخیره تغییرات','Save changes'):t('＋ ثبت خرج','＋ Add expense'))+'</button></form>'+(c?action(t('لغو','Cancel'),'tab','sub',1):'')+'</section>'
 }
 root.onclick=async e=>{
  const btn=e.target.closest('[data-cmd]')
@@ -632,7 +810,13 @@ root.onclick=async e=>{
  const cmd=btn.dataset.cmd
  if(['spin','costIdea','vote','read','dropIdea','closePoll','cancelPoll'].includes(cmd))return pollCommand(cmd,i)
  switch(cmd){
- case 'page':page=i;break
+ case 'page':page=i;selectedDay='';cursor=new Date();break
+ case 'inbox':idx=edit=-1;tab=0;page=4;unread=0;link='';break
+ case 'noticePoll':case 'notice':if(i<0)return;ballot=null;idx=i;edit=-1;tab=cmd==='noticePoll'?3:1;page=0;if(tab===3){render();return pollCall()}break
+ case 'month':cursor=move(monthStart(),i<0?-1:32);selectedDay='';render();return
+ case 'allDays':selectedDay='';render();return
+ case 'today':cursor=new Date();selectedDay=isoDay(cursor);render();return
+ case 'day':selectedDay=selectedDay===btn.dataset.day?'':btn.dataset.day;render();return
  case 'theme':localStorage.setItem('doro-theme',document.documentElement.className==='light'?'dark':'light');break
  case 'settlement':idx=i;tab=2;edit=-1;break
  case 'toggle':{
@@ -647,7 +831,7 @@ root.onclick=async e=>{
   if(!box.hidden)box.querySelector('input').focus()
   return
  }
- case 'open':idx=i;tab=plans[i].people.length?1:0;edit=-1;break
+ case 'open':ballot=null;idx=i;tab=plans[i].people.length?1:0;edit=-1;break
  case 'back':idx=-1;break
  case 'tab':tab=i;edit=-1;if(tab===3){render();window.scrollTo(0,0);return pollCall()}break
  case 'edit':edit=i;break
@@ -683,6 +867,25 @@ root.onsubmit=async e=>{
  }
  if(e.target.id==='options')return startRound(f,false)
  if(busy)return
+ if(['manage','bio'].includes(e.target.id)){
+  const isBio=e.target.id==='bio'
+  const file=f.get(isBio?'photo':'cover')
+  const old=isBio?myProfile().photo:p.cover
+  let image
+  busy=true;root.inert=true
+  try{image=file?.size?await resizeImage(file,!isBio):f.has('clear')?'':old||''}
+  catch{alert(t('عکس باز نشد. یک عکس کوچک‌تر انتخاب کن.','Choose a smaller image.'));return}
+  finally{busy=false;root.inert=false}
+  if(isBio){
+   if(!name)return
+   const info={name,handle:f.get('handle').trim(),photo:image}
+   if(cloud)return run(async()=>{user=(await api('profile',info)).user})
+   try{localStorage.setItem('doro-profile7',JSON.stringify(info));render()}catch{alert(message(413))}
+   return
+  }
+  Object.assign(p,{place:f.get('place').trim(),date:f.get('date'),cover:image})
+  return save()
+ }
  if(e.target.id==='signup'&&name)return run(async()=>{const r=await api('register',{name});user=r.user;secret=r.secret;mode=''})
  if(e.target.id==='signin')return run(async()=>{await api('login',{secret:name});await loadCloud()})
  if(!name)return alert(t('اسم رو بنویس','Enter a name'))
@@ -697,7 +900,7 @@ root.onsubmit=async e=>{
   const amount=Number(raw),ids=f.getAll('ids').map(Number)
   if(!/^\d+$/.test(raw)||amount<1||!Number.isSafeInteger(amount+calculate(p).total-(p.costs[edit]?.amount||0)))return alert(t('مبلغ صحیح و مثبت وارد کن','Enter a valid whole amount'))
   if(!ids.length)return alert(t('حداقل یک نفر رو انتخاب کن','Select at least one person'))
-  const cost={name,amount,ids,payer:Number(f.get('payer'))}
+  const cost={name,amount,ids,category:f.get("category")||groupOf({name}),payer:Number(f.get('payer'))}
   if(edit<0)p.costs.unshift(cost)
   else p.costs[edit]=cost
   edit=-1

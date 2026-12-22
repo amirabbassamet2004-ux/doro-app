@@ -1,4 +1,6 @@
+const photoOK=s=>typeof s==='string'&&(!s||s.length<=38000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(s))
 const schema=[
+ 'CREATE TABLE IF NOT EXISTS profiles (uid TEXT PRIMARY KEY, handle TEXT UNIQUE COLLATE NOCASE, photo TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS polls (outing TEXT PRIMARY KEY,body TEXT NOT NULL,version INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL)',
  'CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY, uid TEXT NOT NULL, expires INTEGER NOT NULL)',
@@ -19,14 +21,15 @@ function validate(p){
  check(Array.isArray(p.costs)&&p.costs.length<=500)
  const valid=i=>Number.isInteger(i)&&i>=0&&i<p.people.length
  let total=0
- const costs=p.costs.map(({name,payer,amount,ids})=>{
+ const costs=p.costs.map(({name,payer,amount,ids,category})=>{
   check(str(name,60)&&valid(payer)&&Number.isSafeInteger(amount)&&amount>0&&Number.isSafeInteger(total+=amount))
   check(Array.isArray(ids)&&ids.length&&ids.every(valid)&&new Set(ids).size===ids.length)
-  return {name,payer,amount,ids}
+  return {name,payer,amount,ids,category:['food','ride','stay','fun','other'].includes(category)?category:'other'}
  })
  const doc=JSON.stringify({name:p.name,people:p.people,place:p.place,date:p.date,costs})
- check(bytes(doc).length<=48000,413)
- return doc
+ check(bytes(doc).length<=65000,413)
+ check(photoOK(p.cover??''))
+ return JSON.stringify({...JSON.parse(doc),cover:p.cover??''})
 }
 function draw(n){
  const limit=Math.floor(4294967296/n)*n
@@ -117,9 +120,9 @@ async function handle(req,db){
  const now=Date.now()
  check(req.method==='POST'&&req.headers.get('Origin')===new URL(req.url).origin&&req.headers.get('Content-Type')==='application/json',403)
  check(db,503)
- check(Number(req.headers.get('Content-Length')||0)<60000,413)
+ check(Number(req.headers.get('Content-Length')||0)<110000,413)
  const body=await req.text()
- check(body.length<60000,413)
+ check(body.length<110000,413)
  let b
  try{b=JSON.parse(body)}catch{throw 400}
  const sql=(s,...args)=>args.length?db.prepare(s).bind(...args):db.prepare(s)
@@ -154,7 +157,22 @@ async function handle(req,db){
  const user=await sql('SELECT id,name FROM accounts JOIN sessions ON accounts.id=sessions.uid WHERE sessions.digest=? AND expires>?',sid,now).first()
  check(user,401)
  const u=user.id
+ if(b.op==='profile'){
+  check(b.uid===u,401)
+  const {name,handle,photo}=b
+  check(typeof name==='string'&&name.trim()&&name.length<=35&&typeof handle==='string'&&(!handle||/^[a-zA-Z0-9_]{3,24}$/.test(handle))&&photoOK(photo))
+  try{
+   await db.batch([sql('INSERT INTO profiles VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET handle=excluded.handle,photo=excluded.photo',u,handle||null,photo),sql('UPDATE accounts SET name=? WHERE id=?',name.trim(),u)])
+  }catch(e){if(String(e).includes('UNIQUE'))throw 422;throw e}
+  return result({user:{id:u,name:name.trim(),handle,photo}})
+ }
+ if(b.op==='pulse'){
+  check(b.uid===u,401)
+  const {results}=await sql("SELECT id,revision,json_array_length(guests) members,coalesce(version,0) pv,json_extract(body,'$.active.options[0]') IS NOT NULL live,coalesce(json_extract(body,'$.round'),0) round FROM outings LEFT JOIN polls ON outing=id WHERE "+access+' ORDER BY outings.rowid DESC',u,u).all()
+  return result({results})
+ }
  if(b.op==='list'){
+  Object.assign(user,await sql('SELECT handle,photo FROM profiles WHERE uid=?',u).first()||{})
   const {results}=await sql('SELECT id,owner,revision,doc,json_array_length(guests) AS members FROM outings WHERE '+access+' ORDER BY rowid DESC',u,u).all()
   return result({user,plans:results.map(({doc,owner,...meta})=>({...JSON.parse(doc),...meta,mine:owner===u}))})
  }
@@ -182,6 +200,11 @@ async function handle(req,db){
   return result()
  }
  check(b.op==='update'&&Number.isInteger(b.plan?.revision))
+ const current=await sql('SELECT doc,owner FROM outings WHERE id=? AND revision=? AND '+access,b.id,b.plan.revision,u,u).first()
+ check(current,409)
+ const prev=JSON.parse(current.doc)
+ if(current.owner!==u||b.plan.cover===undefined)b.plan.cover=prev.cover||''
+ if(current.owner!==u){b.plan.date=prev.date;b.plan.place=prev.place}
  const row=await sql('UPDATE outings SET doc=?,revision=revision+1 WHERE id=? AND revision=? AND '+access+' RETURNING revision',validate(b.plan),b.id,b.plan.revision,u,u).first()
  check(row,409)
  return result(row)

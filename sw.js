@@ -1,11 +1,11 @@
-const cacheName='doro-shell-v6'
+const cacheName='doro-shell-v7'
 self.oninstall=e=>e.waitUntil((async()=>{
  const c=await caches.open(cacheName)
  await c.addAll(['./','./index.html','./manifest.webmanifest','./icon.svg','./touch.png'])
  await self.skipWaiting()
 })())
 self.onactivate=e=>e.waitUntil((async()=>{
- await Promise.all(['doro-shell-v1','doro-shell-v2','doro-shell-v3','doro-shell-v4','doro-shell-v5'].map(k=>caches.delete(k)))
+ await Promise.all(['doro-shell-v1','doro-shell-v2','doro-shell-v3','doro-shell-v4','doro-shell-v5','doro-shell-v6'].map(k=>caches.delete(k)))
  await self.clients.claim()
 })())
 self.onfetch=e=>{
