@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#100f1d">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="./touch.png">
 <title>DORO</title>
 <style>
 *{box-sizing:border-box}
@@ -73,7 +74,7 @@ nav button.active,.switch button.active{background:#c9b5ff;color:#241843;box-sha
 .top .back{margin-inline-end:auto}
 .top .back svg{transform:rotate(180deg)}
 [dir=rtl] .top .back svg{transform:none}
-.top .round{width:44px;background:var(--panel);border-radius:50%}
+.sub.round{width:44px;height:44px;padding:0;background:var(--panel);border-radius:50%}
 .profile{display:flex;align-items:center;gap:10px;font-size:14px;margin:12px 0}
 .profile b,.member b{flex:1}
 .hero{border:0;border-radius:25px;padding:19px 20px;position:relative;background:linear-gradient(115deg,#ab9aff,#d2bafe 65%,#ddceff);color:#241749;overflow:hidden}
@@ -132,6 +133,44 @@ footer{font-size:12px;margin:22px 0;line-height:1.8}
 .profile .sub{padding-inline:10px}
 .pay strong{max-width:42vw}
 @media(max-width:365px){.pay strong{max-width:100%}}
+main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+aside{position:fixed;bottom:calc(9px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94%,530px);display:flex;padding:5px;border:1px solid #ffffff24;background:#222139dc;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-radius:26px;box-shadow:0 10px 38px #0003;z-index:5}
+aside button{background:none;color:#b9b7cb;font-size:12px;flex-direction:column;gap:3px;padding:8px 0;border-radius:20px}
+aside .current{color:var(--mint);background:#887acd24}
+.money{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.money b{display:block;font-size:17px}
+.money section{padding:14px}
+.poll .option{margin:6px 0;isolation:isolate;overflow:hidden;background:var(--base);color:inherit;position:relative;justify-content:space-between;border:1px solid var(--edge);text-align:start;font-size:15px}
+.poll .meter{position:absolute;inset-block:0;inset-inline-start:0;background:#9880ee43;z-index:-1}
+.poll .picked{border-color:var(--mint);color:var(--mint)}
+.poll small,.poll .bad,.result,#idea,.poll p,#options label{margin-block:10px}
+.result{color:var(--mint);font-weight:bold;overflow-wrap:anywhere}
+.result svg{vertical-align:middle;margin-inline-end:7px}
+#idea input{margin:0}
+#options label{overflow-wrap:anywhere;flex:1}
+#options input{vertical-align:middle}
+#pollPane button{overflow-wrap:anywhere}
+nav:has(button:nth-child(4)) button{flex-direction:column;gap:3px;font-size:13px}
+nav:has(button:nth-child(4)) .ico{width:19px}
+.greet{margin:10px 0 0}
+.light{color-scheme:light;--base:#f5f4fc;--panel:#fff;--edge:#e0dcef;--mint:#116751;--lilac:#644aaa}
+.light body{color:#211938}
+.light input,.light select,.light .option,.light button.card,.light nav,.light .switch,.light .round,.light header .sub{color:#231d39;background:#fff;border-color:#ded6f1;color-scheme:light}
+.light .muted,.light small,.light footer,.light nav button,.light .switch button,.light .top .sub{color:#615979}
+.light button{background:#a6f2d4}
+.light .sub,.light .chips label,.light .top .inviteBtn,.light .blank .sub{background:#e8e3f7;color:#372958}
+.light nav button,.light .switch button,.light aside button{background:transparent}
+.light nav button.active,.light .switch button.active,.light aside .current,.light #person .sub{color:#29194d;background:#d6c6ff}
+.light .dark{background:#21183e}
+.light .bad,.light #invite [data-cmd=reset]{color:#a12746}
+.light .good{color:#106650}
+.light .entry{border-color:var(--edge)}
+.light aside{background:#ffffffe3}
+.light aside button{color:#443865}
+.light .logo i{border-color:#309b81}
+.light .chips label:has(:checked){background:#d6c6ff}
+button.sub+button.sub{margin-inline-start:4px}
+.switch button.sub+button.sub{margin:0}
 </style>
 </head>
 <body><main id="root"></main>
@@ -163,6 +202,7 @@ function message(e){
  })[e]||t('ارتباط تأیید نشد. قبل از تلاش دوباره، تازه‌سازی کن.','Could not confirm. Refresh before retrying.')
 }
 function home(){
+ page=0;ballot=null
  cloud=false;plans=localPlans;idx=edit=-1;tab=0;mode=link=secret='';user=null
 }
 async function loadCloud(id){
@@ -226,8 +266,11 @@ function avatar(s,i){return '<i aria-hidden="true" class="avatar c'+i%5+'">'+esc
 function empty(icon,title,hint,extra=''){
  return '<section class="blank"><i class="tile">'+ico(icon)+'</i><p>'+title+'</p><small>'+hint+'</small>'+extra+'</section>'
 }
+function refreshButton(cmd='refresh'){
+ return action(ico('refresh')+'<span class="sr">'+t('تازه‌سازی','Refresh')+'</span>',cmd,'sub round')
+}
 function toolbar(p){
- const refresh=cloud?action(ico('refresh')+'<span class="sr">'+t('تازه‌سازی','Refresh')+'</span>','refresh','sub round'):''
+ const refresh=cloud?refreshButton():''
  let bar='<div class="row top">'+action(ico('arrow')+t('دورهمی‌ها','Outings'),'back','sub back')+refresh
  if(p.mine)bar+=action(ico('invite')+t('دعوت','Invite'),'toggle','sub inviteBtn')
  bar+='</div>'
@@ -241,8 +284,8 @@ function account(p){
  if(pending)h+='<section>'+t('دعوت به دورهمی داری. ','You have an invitation. ')+(cloud?action(t('پیوستن به دورهمی','Join outing'),'join'):t('اول وارد بخش مشترک شو.','Sign in to Shared first.'))+action(t('رد دعوت','Dismiss'),'dismiss')+'</section>'
  if(mode==='auth')return h+'<section><h2>'+t('حساب جدید','New account')+'</h2><form id="signup"><input required name="title" maxlength="35" placeholder="'+t('اسم نمایشی','Display name')+'"><button>'+t('ساخت حساب','Create account')+'</button></form><h2>'+t('قبلاً حساب ساختی؟','Already registered?')+'</h2><form id="signin"><input required dir="ltr" type="password" name="title" autocomplete="current-password" placeholder="'+t('کلید شخصی','Personal key')+'"><button>'+t('ورود','Sign in')+'</button></form></section>'
  if(secret)return '<section><h2>'+t('کلید شخصی ورود','Personal sign-in key')+'</h2><p>'+t('فقط همین بار نشون داده می‌شه. در برنامه Passwords ذخیره کن. بازیابی نداره و هر کس این کلید رو داشته باشه به حسابت دسترسی داره.','Shown once. Save in Passwords. No recovery. Anyone with this key can access your account.')+'</p><input readonly dir="ltr" value="'+secret+'">'+action(t('کپی کلید','Copy key'),'copy')+action(t('ذخیره کردم، ادامه','Saved, continue'),'continue','dark')+'</section>'
- if(!cloud)return h
- h+='<div class="profile">'+avatar(user.name,1)+'<b>'+esc(user.name)+'</b>'+action(t('تازه‌سازی','Refresh'),'refresh')+action(t('خروج','Sign out'),'logout')+'</div>'
+ if(!cloud||page===3)return h
+ h+='<div class="profile">'+avatar(user.name,1)+'<b>'+esc(user.name)+'</b>'+refreshButton()+action(t('خروج','Sign out'),'logout')+'</div>'
  return h
 }
 async function cloudAction(cmd,p){
@@ -252,6 +295,7 @@ async function cloudAction(cmd,p){
   return
  }
  if(cmd==='online'&&!cloud){
+  page=0
   return run(async()=>{try{await loadCloud()}catch(e){if(e!==401)throw e;mode='auth'}})
  }
  return run(async()=>{
@@ -259,10 +303,11 @@ async function cloudAction(cmd,p){
   if(cmd==='local')home()
   if(cmd==='logout'){await api('logout');home()}
   if(cmd==='continue'){secret='';home();render();await loadCloud()}
-  if(cmd==='refresh'||cmd==='online')await loadCloud(p?.id)
+  if(cmd==='refresh'||cmd==='online'){await loadCloud(p?.id);if(tab===3&&idx>=0)ballot={...await api('poll',{id:p.id,action:'read'}),id:p.id}}
   if(cmd==='invite')link=location.origin+'/#join='+(await api('invite',{id:p.id})).code
   if(cmd==='reset'&&confirm(t('دسترسی تمام مهمان‌ها و لینک دعوت لغو بشه؟','Remove all guests and cancel the invite?'))){await api('reset',{id:p.id});await loadCloud(p.id)}
   if(cmd==='join'){
+   page=0;ballot=null
    const data=await api('join',{code:pending})
    pending='';tab=0;await loadCloud(data.id)
   }
@@ -301,6 +346,110 @@ function calculate(p){
  }
  return {total,balances,transfers}
 }
+let page=0,ballot=null,requestNo=0,checking=false
+function polls(p){
+ if(!ballot||ballot.id!==p.id)return empty('vote',t('رأی‌گیری گروه','Group poll'),t('گزینه‌ها و رأی‌ها رو از گروه بگیر.','Load group choices.'),action(t('نمایش','Load'),'read'))
+ const {ideas,active:a,round,history:h,size}=ballot
+ let ui='<section class="poll"><div class="row"><b>'+t('این بار کجا بریم؟','Where this time?')+'</b>'+refreshButton('read')+'</div>'
+ if(a){
+  const n=a.counts.reduce((x,y)=>x+y,0),max=Math.max(...a.counts),tie=a.counts.filter(v=>v===max).length>1
+  ui+='<small>'+t('دور ','Round ')+num(round)+' · '+num(n)+t(' رأی از ',' of ')+num(size)+t(' حساب',' votes')+'</small>'
+  a.options.forEach((s,i)=>{
+   const chosen=a.myVote===i
+   ui+=action('<span class="meter" style="width:'+Math.round(a.counts[i]*100/(n||1))+'%"></span><span>'+(chosen?'✓ ':'')+esc(s)+'</span><b>'+num(a.counts[i])+'</b>','vote',chosen?'option picked':'option',i)
+  })
+  ui+='<small>'+t('با لمس گزینه رأی بده یا رأیت رو تغییر بده. هر حساب یک رأی داره.','Tap to vote or change your choice. One vote per account.')+'</small>'
+  if(p.mine){
+   if(n&&tie)ui+='<p>'+t('رأی‌ها برابرن. از بین گزینه‌های اول انتخاب کن یا منتظر رأی‌های بیشتر بمون.','Tied. Choose a leader or wait for more votes.')+'</p>'
+   if(n)a.options.forEach((s,i)=>{if(a.counts[i]===max)ui+=action(t('انتخاب نهایی · ','Finish · ')+esc(s),'closePoll','cta',i)})
+   ui+=action(t('لغو این دور','Cancel round'),'cancelPoll','sub bad')
+  }
+ }else{
+  if(h.length)ui+='<div class="result">'+ico('check')+t('انتخاب قبلی گروه · ','Last pick · ')+esc(h[0].winner)+'</div>'
+  ui+='<small>'+t('همه می‌تونن پیشنهاد بدن. سازنده حداقل دو گزینه رو برای این دور انتخاب می‌کنه.','Anyone can suggest. The owner picks at least two options.')+'</small>'
+  ui+='<form id="idea"><div class="row"><input name="title" maxlength="50" required placeholder="'+t('مثلاً بولینگ','Try bowling')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
+  ui+='<form id="options">'
+  ideas.forEach((s,i)=>{
+   ui+='<div class="row entry"><label>'+(p.mine?'<input type="checkbox" name="choice" value="'+i+'" '+(ideas.length>2&&s===h[0]?.winner?'':'checked')+'> ':'')+esc(s)+'</label>'+(p.mine?action(t('حذف','Delete'),'dropIdea','sub bad',i):'')+'</div>'
+  })
+  if(p.mine&&ideas.length>=2)ui+='<button class="cta">'+t('شروع رأی‌گیری','Start poll')+'</button>'
+  ui+='</form>'
+ }
+ ui+='</section>'
+ if(h.length)ui+='<h2>'+t('انتخاب‌های گروه','Past picks')+'</h2><section>'+h.map(x=>'<div class="row entry"><span>'+esc(x.winner)+'<small>'+new Date(x.at).toLocaleDateString(locale())+'</small></span><b>'+num(x.count)+t(' از ',' of ')+num(x.total)+t(' رأی',' votes')+'</b></div>').join('')+'</section>'
+ return ui
+}
+async function pollCall(action='read',extra={},quiet=false){
+ const p=plans[idx]
+ if(!p?.id||!cloud||busy)return
+ const seq=++requestNo,old=ballot
+ if(!quiet){busy=true;root.inert=true}
+ try{
+  const data=await api('poll',{id:p.id,action,version:old?.version,round:old?.round,...extra})
+  if(seq!==requestNo||plans[idx]!==p||tab!==3)return
+  if(quiet&&data.version===old.version&&data.size===old.size)return
+  ballot={...data,id:p.id}
+  const pane=document.querySelector('#pollPane')
+  if(pane)pane.innerHTML=polls(p)
+ }catch(e){
+  if(quiet)return
+  if(e===401){home();mode='auth';render()}
+  else if(e===409){ballot=null;render()}
+  alert(e===422?t('حداقل دو گزینه انتخاب کن. پیشنهادها باید متفاوت و حداکثر ۳۰ مورد باشن.','Pick at least two options. Use up to 30 unique ideas.'):e===403?t('به این رأی‌گیری دسترسی نداری.','Access denied.'):message(e))
+ }finally{if(!quiet){busy=false;root.inert=false}}
+}
+setInterval(async()=>{
+ if(!checking&&!document.hidden&&tab===3&&plans[idx]?.id===ballot?.id&&ballot&&(ballot.active||(!plans[idx]?.mine&&!document.querySelector('#idea input')?.value&&document.activeElement?.tagName!=='INPUT'))&&!busy){
+  checking=true
+  try{await pollCall('read',{},true)}finally{checking=false}
+ }
+},15000)
+function pollCommand(cmd,i){
+ if(cmd==='read')return pollCall()
+ if(cmd==='vote')return pollCall('vote',{choice:i})
+ if(cmd==='dropIdea'&&confirm(t('از فهرست پیشنهادها حذف بشه؟','Remove suggestion?')))return pollCall('remove',{idea:ballot.ideas[i]})
+ if(cmd==='closePoll'&&confirm(t('رأی‌گیری با این انتخاب بسته بشه؟ ','End this round with ')+ballot.active.options[i]))return pollCall('close',{choice:i})
+ if(cmd==='cancelPoll'&&confirm(t('این دور بدون ثبت نتیجه لغو بشه؟','Cancel without saving a result?')))return pollCall('cancel')
+}
+Object.assign(paths,{
+ vote:'M4 20v-6h3v6ZM11 20V4h3v16ZM18 20V9h3v11Z',
+ home:'M2 11 12 3l10 8M5 10v11h5v-7h4v7h5V10',
+ wallet:'M20 8H5a2 2 0 0 1 0-4h13v4M3 6v14h18V8M21 12h-6v4h6Z',
+ profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+ cafe:'M3 9h14v4a7 6 0 0 1-14 0ZM17 10h2a3 3 0 0 1-2 6M2 21h18M7 6V3M12 6V3',
+ food:'M4 3v6q3 4 6 0V3M7 3v18M19 3q-6 4-5 11h5ZM19 14v7',
+ fun:'M4 8h16l2 11-2 1-4-4H8l-4 4-2-1ZM6 12h4M8 10v4m7-3h1m1 2h1'
+})
+function category(s){
+ return /کافه|قهوه|coffee|cafe/i.test(s)?'cafe':/رستوران|شام|غذا|ناهار|dinner|lunch|restaurant/i.test(s)?'food':/بازی|بولینگ|تفریح|گیم|game|fun|bowling/i.test(s)?'fun':'tent'
+}
+function dock(){
+ return '<aside>'+[t('خانه','Home'),t('دورهمی‌ها','Outings'),t('کیف پول','Wallet'),t('پروفایل','Profile')].map((s,i)=>action(ico(['home','people','wallet','profile'][i])+s,'page',page===i?'current':'',i)).join('')+'</aside>'
+}
+function identity(p){
+ return 'doro-me-'+(cloud?user.id+'-'+p.id:'device-'+p.created+'-'+p.name)
+}
+function wallet(){
+ let owed=0,due=0
+ const rows=plans.map((p,i)=>{
+  const me=localStorage.getItem(identity(p)),pos=p.people.indexOf(me)
+  const amount=pos<0?0:calculate(p).balances[pos]
+  if(amount>0)due+=amount;else owed-=amount
+  return '<section><div class="row"><b>'+esc(p.name)+'</b><span class="'+(amount<0?'bad':'good')+'">'+(pos<0?'':(amount<0?t('بدهی ','Owe '):amount>0?t('طلب ','Due '):'')+cash(Math.abs(amount)))+'</span></div>'+(p.people.length?'<select aria-label="'+t('اسم من','My name')+'" data-me="'+i+'"><option value="">'+t('اسم خودت رو انتخاب کن','Choose your name')+'</option>'+p.people.map((s,j)=>'<option value="'+j+'" '+(j===pos?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'')+action(t('دیدن تسویه','Settlement'),'settlement','sub',i)+'</section>'
+ }).join('')
+ return '<h2>'+t('کیف پول من','My wallet')+'</h2><div class="money"><section>'+t('طلب من','Due to me')+'<b class="good">'+cash(due)+'</b></section><section>'+t('بدهی من','I owe')+'<b class="bad">'+cash(owed)+'</b></section></div><small>'+t('فقط دورهمی‌های همین بخش که اسمت رو توشون انتخاب کردی حساب می‌شن. انتخابت روی این گوشی می‌مونه.','Only selected names in this mode count. Selections stay on this device.')+'</small>'+rows
+}
+root.onchange=e=>{
+ const el=e.target
+ if(el.dataset.me===undefined)return
+ const p=plans[Number(el.dataset.me)]
+ if(el.value==='')localStorage.removeItem(identity(p))
+ else localStorage.setItem(identity(p),p.people[Number(el.value)])
+ render()
+}
+function profile(){
+ return '<section><h2>'+t('پروفایل','Profile')+'</h2><p>'+(cloud?esc(user.name):t('حالت روی گوشی','Device mode'))+'</p><small>'+num(plans.length)+t(' دورهمی',' outings')+'</small>'+action(t('تغییر تم روشن / تاریک','Toggle light / dark'),'theme','cta')+action(t('زبان · English','Language · فارسی'),'lang','sub')+(cloud?action(t('خروج','Sign out'),'logout','sub bad'):action(t('ورود به حساب مشترک','Sign in'),'online','sub'))+'</section>'
+}
 function action(label,cmd,cls='sub',i=''){
  return '<button type="button" class="'+cls+'" data-cmd="'+cmd+'" data-i="'+i+'">'+label+'</button>'
 }
@@ -308,23 +457,31 @@ function status(){
  document.querySelector('#status').textContent=navigator.onLine?t('● آنلاین','● Online'):t('● آفلاین','● Offline')
 }
 function render(){
+ document.documentElement.className=localStorage.getItem('doro-theme')==='light'?'light':''
+ if(idx<0)ballot=null
  document.documentElement.lang=en?'en':'fa'
  document.documentElement.dir=en?'ltr':'rtl'
  const p=plans[idx]
  let html='<header><div class="logo"><i></i>DORO</div><div class="row"><small id="status"></small>'+(secret?'':action(t('EN','فارسی'),'lang'))+'</div></header>'
+ if(!p&&cloud&&page===0)html+='<h2 class="greet">'+t('سلام ','Hi ')+esc(user.name)+' 👋</h2>'
  html+=account(p)
  if(mode||secret){root.innerHTML=html;status();return}
- if(!p){
-  html+='<section class="hero landing">'+scene+'<h1>'+t('کجا بریم؟','Where to next?')+'</h1><p>'+t('یه قرار بساز و حساب دنگ‌ها رو بسپر به دورو.','Plan a day out and split the bill with DORO.')+'</p>'+action(ico('plus')+t('دورهمی جدید','New outing'),'new','dark')+'</section>'
+ if(!p&&page===2)html+=wallet()
+ else if(!p&&page===3)html+=profile()
+ else if(!p){
+  if(page===1)html+=action(ico('plus')+t('دورهمی جدید','New outing'),'new','cta')
+  else html+='<section class="hero landing">'+scene+'<h1>'+t('کجا بریم؟','Where to next?')+'</h1><p>'+t('یه قرار بساز و حساب دنگ‌ها رو بسپر به دورو.','Plan a day out and split the bill with DORO.')+'</p>'+action(ico('plus')+t('دورهمی جدید','New outing'),'new','dark')+'</section>'
   html+='<section id="create" hidden><form id="plan"><label>'+t('اسم دورهمی','Outing name')+'<input name="title" required maxlength="70" placeholder="'+t('مثلاً سفر شمال','Beach trip')+'"></label><label>'+t('تاریخ (اختیاری)','Date (optional)')+'<input name="date" type="date"></label><label>'+t('محل قرار (اختیاری)','Meeting place (optional)')+'<input name="place" maxlength="100"></label><button>'+t('ساخت دورهمی','Create outing')+'</button></form></section>'
   html+='<h2>'+t('دورهمی‌های من','My outings')+' · '+num(plans.length)+'</h2>'
-  plans.forEach((x,i)=>html+=action('<i class="tile c'+i%5+'">'+ico('tent')+'</i><span>'+esc(x.name)+'<small>'+details(x)+' · '+cash(calculate(x).total)+'</small></span>'+t('←','→'),'open','card',i))
+  plans.forEach((x,i)=>html+=action('<i class="tile c'+i%5+'">'+ico(category(x.name))+'</i><span>'+esc(x.name)+'<small>'+details(x)+' · '+cash(calculate(x).total)+'</small></span>'+t('←','→'),'open','card',i))
   if(!plans.length)html+='<section class="muted">'+t('اولین دورهمی رو بساز تا بتونی دوستات رو اضافه کنی.','Create your first outing to add friends.')+'</section>'
  }else{
   const {total,balances,transfers}=calculate(p)
   html+='<section class="hero '+(num(total).length>10?'big':'')+'">'+scene+'<div class="copy"><h1>'+esc(p.name)+'</h1><p>'+details(p)+'</p><span class="metric">'+t('جمع خرج‌ها','Total spent')+'</span></div><b class="total">'+num(total)+' <em>'+t('تومان','Toman')+'</em></b></section>'
-  html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle')].map((s,i)=>action(ico(['people','bill','swap'][i])+s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
-  if(tab===0){
+  html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle'),...(cloud?[t('رأی‌گیری','Vote')]:[])].map((s,i)=>action(ico(['people','bill','swap','vote'][i])+s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
+  if(tab===3&&cloud){
+   html+='<div id="pollPane">'+polls(p)+'</div>'
+  }else if(tab===0){
    html+='<section><form id="person"><div class="row"><input aria-label="'+t('نام','Name')+'" name="title" required maxlength="35" placeholder="'+t('اسم هر نفر','Person’s name')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
    p.people.forEach((s,i)=>html+='<div class="row entry member">'+avatar(s,i)+'<b>'+esc(s)+'</b>'+(p.costs.some(c=>c.payer===i||c.ids.includes(i))?'':action(t('حذف','Remove'),'remove','sub bad',i))+'</div>')
    html+='</section>'+(p.people.length?action(ico('plus')+t('ثبت خرج','Add expense'),'tab','cta',1):'<small>'+t('برای شروع، اسم خودت و دوستات رو وارد کن.','Start with your name and your friends’ names.')+'</small>')
@@ -348,7 +505,7 @@ function render(){
    if(p.costs.length)html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
   }
  }
- root.innerHTML=html+'<footer>'+(cloud?t('برای دیدن تغییرات بقیه، تازه‌سازی کن. ویرایش فقط آنلاین انجام می‌شه.','Refresh for updates. Online editing only.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+'</footer>'
+ root.innerHTML=html+(!p?dock():'')+'<footer>'+(cloud?t('برای دیدن تغییرات بقیه، تازه‌سازی کن. ویرایش فقط آنلاین انجام می‌شه.','Refresh for updates. Online editing only.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+'</footer>'
  status()
 }
 function details(p){
@@ -368,7 +525,12 @@ root.onclick=async e=>{
  if(busy)return
  if(['dismiss','online','local','invite','reset','join','logout','copy','refresh','continue'].includes(btn.dataset.cmd))return cloudAction(btn.dataset.cmd,p)
  if(['open','back'].includes(btn.dataset.cmd))link=''
- switch(btn.dataset.cmd){
+ const cmd=btn.dataset.cmd
+ if(['vote','read','dropIdea','closePoll','cancelPoll'].includes(cmd))return pollCommand(cmd,i)
+ switch(cmd){
+ case 'page':page=i;break
+ case 'theme':localStorage.setItem('doro-theme',document.documentElement.className==='light'?'dark':'light');break
+ case 'settlement':idx=i;tab=2;edit=-1;break
  case 'toggle':{
   const box=document.querySelector('#invite')
   box.hidden=!box.hidden
@@ -383,7 +545,7 @@ root.onclick=async e=>{
  }
  case 'open':idx=i;tab=plans[i].people.length?1:0;edit=-1;break
  case 'back':idx=-1;break
- case 'tab':tab=i;edit=-1;break
+ case 'tab':tab=i;edit=-1;if(tab===3){render();window.scrollTo(0,0);return pollCall()}break
  case 'edit':edit=i;break
  case 'delete':
   if(!confirm(t('این خرج حذف بشه؟','Delete expense?')))return
@@ -409,7 +571,13 @@ root.onclick=async e=>{
 }
 root.onsubmit=async e=>{
  e.preventDefault()
- const f=new FormData(e.target),name=f.get('title').trim(),p=plans[idx]
+ const f=new FormData(e.target),name=(f.get('title')||'').trim(),p=plans[idx]
+ if(e.target.id==='idea'&&name)return pollCall('add',{idea:name})
+ if(e.target.id==='options'){
+  const options=f.getAll('choice').map(i=>ballot.ideas[i])
+  if(options.length<2)return alert(t('حداقل دو گزینه انتخاب کن.','Select two or more ideas.'))
+  return pollCall('start',{options})
+ }
  if(busy)return
  if(e.target.id==='signup'&&name)return run(async()=>{const r=await api('register',{name});user=r.user;secret=r.secret;mode=''})
  if(e.target.id==='signin')return run(async()=>{await api('login',{secret:name});await loadCloud()})

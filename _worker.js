@@ -1,4 +1,5 @@
 const schema=[
+ 'CREATE TABLE IF NOT EXISTS polls (outing TEXT PRIMARY KEY,body TEXT NOT NULL,version INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL)',
  'CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY, uid TEXT NOT NULL, expires INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS outings (id TEXT PRIMARY KEY, owner TEXT NOT NULL, doc TEXT NOT NULL, revision INTEGER DEFAULT 1, guests TEXT DEFAULT \'[]\', invite TEXT UNIQUE, expiry INTEGER)',
@@ -26,6 +27,58 @@ function validate(p){
  const doc=JSON.stringify({name:p.name,people:p.people,place:p.place,date:p.date,costs})
  check(bytes(doc).length<=48000,413)
  return doc
+}
+async function poll(b,u,sql,now){
+ const id=b.id
+ for(let retry=0;retry<5;retry++){
+  const row=await sql('SELECT owner,guests,body,version FROM outings LEFT JOIN polls ON outing=id WHERE id=? AND '+access,id,u,u).first()
+  check(row,403)
+  const members=[row.owner,...JSON.parse(row.guests)],mine=row.owner===u
+  const state=row.body?JSON.parse(row.body):{ideas:[],round:0,active:null,history:[]}
+  const a=state.active, ideas=state.ideas
+  if(a)for(const who of Object.keys(a.votes))if(!members.includes(who))delete a.votes[who]
+  const counts=()=>a.options.map((_,i)=>Object.values(a.votes).filter(v=>v===i).length)
+  function view(){
+   return {ideas,round:state.round,history:state.history,size:members.length,version:state.version||0,
+    active:state.active?{options:state.active.options,counts:state.active.options.map((_,i)=>Object.values(state.active.votes).filter(v=>v===i).length),myVote:state.active.votes[u]??-1}:null}
+  }
+  if(b.action==='read')return view()
+  if(b.action!=='vote')check(b.version===(row.version||0),409)
+  if(['start','close','cancel','remove'].includes(b.action))check(mine,403)
+  if(b.action==='add'){
+   check(!a,409)
+   check(typeof b.idea==='string')
+   const idea=b.idea.normalize('NFC').trim().replace(/\s+/gu,' ')
+   check(idea&&idea.length<=50&&ideas.length<30&&!ideas.some(x=>x.toLowerCase()===idea.toLowerCase()),422)
+   ideas.push(idea)
+  }else if(b.action==='remove'){
+   check(!a&&ideas.includes(b.idea),409)
+   ideas.splice(ideas.indexOf(b.idea),1)
+  }else if(b.action==='start'){
+   check(!a,409)
+   check(Array.isArray(b.options)&&b.options.length>=2&&b.options.length<=30&&b.options.every(x=>ideas.includes(x))&&new Set(b.options).size===b.options.length,422)
+   state.round++
+   state.active={options:b.options,votes:{}}
+  }else{
+   check(a&&state.round===b.round,409)
+   if(b.action==='vote'){
+    check(Number.isInteger(b.choice)&&b.choice>=0&&b.choice<a.options.length)
+    a.votes[u]=b.choice
+   }else if(b.action==='close'){
+    const tally=counts(),max=Math.max(...tally)
+    check(max>0&&Number.isInteger(b.choice)&&tally[b.choice]===max,409)
+    state.history.unshift({round:state.round,winner:a.options[b.choice],count:max,total:Object.keys(a.votes).length,at:now})
+    state.history.length=Math.min(30,state.history.length)
+    state.active=null
+   }else if(b.action==='cancel')state.active=null
+   else check(false)
+  }
+  state.version=(row.version||0)+1
+  const doc=JSON.stringify(state)
+  const saved=await sql('INSERT INTO polls(outing,body,version) SELECT id,?,? FROM outings WHERE id=? AND owner=? AND guests=? ON CONFLICT(outing) DO UPDATE SET body=excluded.body,version=excluded.version WHERE polls.version=? RETURNING version',doc,state.version,id,row.owner,row.guests,row.version||0).first()
+  if(saved)return view()
+ }
+ check(false,409)
 }
 async function handle(req,db){
  const now=Date.now()
@@ -85,6 +138,7 @@ async function handle(req,db){
   return result({id,revision:1,mine:true,members:0})
  }
  check(typeof b.id==='string')
+ if(b.op==='poll')return result(await poll(b,u,sql,now))
  if(b.op==='invite'){
   const code=token()
   check(await sql('UPDATE outings SET invite=?,expiry=? WHERE id=? AND owner=? RETURNING id',await hash(code),now+86400000,b.id,u).first(),403)
