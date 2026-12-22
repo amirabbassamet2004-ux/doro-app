@@ -55,7 +55,88 @@ const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const num=n=>n.toLocaleString(locale()), cash=n=>num(n)+t(' تومان',' Toman')
 let snapshot=localStorage.getItem(key)
 let plans=JSON.parse(snapshot??localStorage.getItem('doro-plans-v1')??'[]').map(p=>({people:[],costs:[],...p}))
-function save(){
+let localPlans=plans,cloud=false,user=null,mode='',secret='',link='',backup='[]',busy=false
+let pending=location.hash.match(/^#join=([a-f0-9]{48})$/)?.[1]||''
+if(pending)history.replaceState(null,'',location.pathname)
+async function api(op,args={}){
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,uid:user?.id,...args}),signal:AbortSignal.timeout(20000)})
+ if(!r.ok)throw r.status
+ return await r.json()
+}
+function message(e){
+ return ({
+ 401:t('کلید ورود درست نیست یا باید دوباره وارد بشی.','Check your key or sign in again.'),
+ 409:t('تغییر ثبت نشد. اطلاعات عوض شده یا دسترسی نداری. تازه‌سازی کن و دوباره بررسی کن.','Change rejected. Refresh to check access and latest changes.'),
+ 410:t('دعوت معتبر نیست یا قبلاً عضو شدی.','Invalid invitation or already joined.'),
+ 413:t('حجم این دورهمی زیاده.','Outing is too large.'),
+ 429:t('ده دقیقه دیگه دوباره تلاش کن.','Try again in ten minutes.'),
+ 503:t('دیتابیس هنوز وصل نشده.','Database not connected.'),
+ 400:t('اطلاعات یا تعداد اعضا و خرج‌ها رو بررسی کن.','Check entries and group limits.')
+ })[e]||t('ارتباط تأیید نشد. قبل از تلاش دوباره، تازه‌سازی کن.','Could not confirm. Refresh before retrying.')
+}
+function home(){
+ cloud=false;plans=localPlans;idx=edit=-1;tab=0;mode=link=secret='';user=null
+}
+async function loadCloud(id){
+ const data=await api('list')
+ user=data.user;plans=data.plans;backup=JSON.stringify(plans);cloud=true;mode=link=''
+ idx=plans.findIndex(p=>p.id===id);edit=-1
+ if(idx<0)tab=0
+}
+async function run(fn){
+ if(busy)return
+ busy=true;root.inert=true
+ try{await fn();render();window.scrollTo(0,0);return true}
+ catch(e){
+  if(e===401){home();mode='auth';render()}
+  else if(cloud){plans=JSON.parse(backup);idx=-1;edit=-1;link='';render()}
+  alert(message(e));return false
+ }finally{busy=false;root.inert=false}
+}
+function saveCloud(){
+ return run(async()=>{
+  const plan=plans[idx]
+  const meta=await api(plan.id?'update':'create',{id:plan.id,plan})
+  Object.assign(plan,meta)
+  backup=JSON.stringify(plans)
+ })
+}
+function account(p){
+ let h='<div class="row">'+action(t('روی گوشی','Device'),'local',cloud||mode?'sub':'sub active')+action(t('☁ مشترک','☁ Shared'),'online',cloud||mode?'sub active':'sub')+'</div>'
+ if(pending)h+='<section>'+t('دعوت به دورهمی داری. ','You have an invitation. ')+(cloud?action(t('پیوستن به دورهمی','Join outing'),'join'):t('اول وارد بخش مشترک شو.','Sign in to Shared first.'))+action(t('رد دعوت','Dismiss'),'dismiss')+'</section>'
+ if(mode==='auth')return h+'<section><h2>'+t('حساب جدید','New account')+'</h2><form id="signup"><input required name="title" maxlength="35" placeholder="'+t('اسم نمایشی','Display name')+'"><button>'+t('ساخت حساب','Create account')+'</button></form><h2>'+t('قبلاً حساب ساختی؟','Already registered?')+'</h2><form id="signin"><input required dir="ltr" type="password" name="title" autocomplete="current-password" placeholder="'+t('کلید شخصی','Personal key')+'"><button>'+t('ورود','Sign in')+'</button></form></section>'
+ if(secret)return '<section><h2>'+t('کلید شخصی ورود','Personal sign-in key')+'</h2><p>'+t('فقط همین بار نشون داده می‌شه. در برنامه Passwords ذخیره کن. بازیابی نداره و هر کس این کلید رو داشته باشه به حسابت دسترسی داره.','Shown once. Save in Passwords. No recovery. Anyone with this key can access your account.')+'</p><input readonly dir="ltr" value="'+secret+'">'+action(t('کپی کلید','Copy key'),'copy')+action(t('ذخیره کردم، ادامه','Saved, continue'),'continue','dark')+'</section>'
+ if(!cloud)return h
+ h+='<div class="row entry"><b>'+esc(user.name)+'</b>'+action(t('تازه‌سازی','Refresh'),'refresh')+action(t('خروج','Sign out'),'logout')+'</div>'
+ if(p?.mine)h+='<section><small>'+t('مهمان‌ها می‌تونن همه خرج‌ها و اعضا رو ببینن و تغییر بدن. هر لینک برای یک نفر و تا ۲۴ ساعته. لینک جدید قبلی رو باطل می‌کنه.','Guests can view and edit expenses and people. Each link works once for 24 hours and replaces the last link.')+'</small><div class="chips">'+action(t('ساخت لینک دعوت','Invite'),'invite')+action(t('لغو همه دسترسی‌ها','Revoke all')+' ('+num(p.members)+')','reset')+'</div>'+(link?'<input dir="ltr" readonly value="'+esc(link)+'">'+action(t('کپی لینک','Copy link'),'copy'):'')+'</section>'
+ return h
+}
+async function cloudAction(cmd,p){
+ if(cmd==='copy'){
+  try{await navigator.clipboard.writeText(secret||link);alert(t('کپی شد','Copied'))}
+  catch{root.querySelector('[readonly]').select()}
+  return
+ }
+ if(cmd==='online'&&!cloud){
+  return run(async()=>{try{await loadCloud()}catch(e){if(e!==401)throw e;mode='auth'}})
+ }
+ return run(async()=>{
+  if(cmd==='dismiss')pending=''
+  if(cmd==='local')home()
+  if(cmd==='logout'){await api('logout');home()}
+  if(cmd==='continue'){secret='';home();render();await loadCloud()}
+  if(cmd==='refresh'||cmd==='online')await loadCloud(p?.id)
+  if(cmd==='invite')link=location.origin+'/#join='+(await api('invite',{id:p.id})).code
+  if(cmd==='reset'&&confirm(t('دسترسی تمام مهمان‌ها و لینک دعوت لغو بشه؟','Remove all guests and cancel the invite?'))){await api('reset',{id:p.id});await loadCloud(p.id)}
+  if(cmd==='join'){
+   const data=await api('join',{code:pending})
+   pending='';tab=0;await loadCloud(data.id)
+  }
+ })
+}
+
+async function save(){
+ if(cloud)return saveCloud()
  try{
   if(snapshot!==localStorage.getItem(key)){alert(t('اطلاعات در صفحه دیگری تغییر کرده. صفحه را تازه کن.','Changes in another tab. Reload first.'));location.reload();return false}
   const data=JSON.stringify(plans)
@@ -97,6 +178,8 @@ function render(){
  document.documentElement.dir=en?'ltr':'rtl'
  const p=plans[idx]
  let html='<header><div class="logo"><i></i>DORO</div><div class="row"><small id="status"></small>'+action(t('EN','فارسی'),'lang')+'</div></header>'
+ html+=account(p)
+ if(mode||secret){root.innerHTML=html;status();return}
  if(!p){
   html+='<section class="hero"><h1>'+t('کجا بریم؟','Where to next?')+'</h1><p>'+t('یه قرار بساز و حساب دنگ‌ها رو بسپر به دورو.','Plan a day out and split the bill with DORO.')+'</p>'+action(t('＋ دورهمی جدید','＋ New outing'),'new','dark')+'</section>'
   html+='<section id="create" hidden><form id="plan"><label>'+t('اسم دورهمی','Outing name')+'<input name="title" required maxlength="70" placeholder="'+t('مثلاً سفر شمال','Beach trip')+'"></label><label>'+t('تاریخ (اختیاری)','Date (optional)')+'<input name="date" type="date"></label><label>'+t('محل قرار (اختیاری)','Meeting place (optional)')+'<input name="place" maxlength="100"></label><button>'+t('ساخت دورهمی','Create outing')+'</button></form></section>'
@@ -125,7 +208,7 @@ function render(){
    html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
   }
  }
- root.innerHTML=html+'<footer>'+t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.')+'</footer>'
+ root.innerHTML=html+'<footer>'+(cloud?t('برای دیدن تغییرات بقیه، تازه‌سازی کن. ویرایش فقط آنلاین انجام می‌شه.','Refresh for updates. Online editing only.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+'</footer>'
  status()
 }
 function details(p){
@@ -140,8 +223,11 @@ function expenseForm(p){
 }
 root.onclick=async e=>{
  const btn=e.target.closest('[data-cmd]')
- if(!btn)return
+ if(!btn||secret&&!['copy','continue'].includes(btn.dataset.cmd))return
  const i=Number(btn.dataset.i),p=plans[idx]
+ if(busy)return
+ if(['dismiss','online','local','invite','reset','join','logout','copy','refresh','continue'].includes(btn.dataset.cmd))return cloudAction(btn.dataset.cmd,p)
+ if(['open','back'].includes(btn.dataset.cmd))link=''
  switch(btn.dataset.cmd){
  case 'lang':en=!en;localStorage.setItem('doro-language',en?'en':'fa');break
  case 'new':{
@@ -176,9 +262,12 @@ root.onclick=async e=>{
  }
  render();window.scrollTo(0,0)
 }
-root.onsubmit=e=>{
+root.onsubmit=async e=>{
  e.preventDefault()
  const f=new FormData(e.target),name=f.get('title').trim(),p=plans[idx]
+ if(busy)return
+ if(e.target.id==='signup'&&name)return run(async()=>{const r=await api('register',{name});user=r.user;secret=r.secret;mode=''})
+ if(e.target.id==='signin')return run(async()=>{await api('login',{secret:name});await loadCloud()})
  if(!name)return alert(t('اسم رو بنویس','Enter a name'))
  if(e.target.id==='plan'){
   plans.unshift({name,date:f.get('date'),place:f.get('place').trim(),created:Date.now(),people:[],costs:[]})
@@ -196,10 +285,11 @@ root.onsubmit=e=>{
   else p.costs[edit]=cost
   edit=-1
  }
- if(save()&&e.target.id==='person')root.querySelector('[name=title]').focus()
+ if(await save()&&e.target.id==='person')root.querySelector('[name=title]').focus()
 }
 addEventListener('online',status)
 addEventListener('offline',status)
 render()
+if(pending)cloudAction('online')
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
 </script></body></html>

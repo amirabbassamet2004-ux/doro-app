@@ -1,0 +1,106 @@
+const schema=[
+ 'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY, uid TEXT NOT NULL, expires INTEGER NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS outings (id TEXT PRIMARY KEY, owner TEXT NOT NULL, doc TEXT NOT NULL, revision INTEGER DEFAULT 1, guests TEXT DEFAULT \'[]\', invite TEXT UNIQUE, expiry INTEGER)',
+ 'CREATE TABLE IF NOT EXISTS limits (ip TEXT PRIMARY KEY, until INTEGER, hits INTEGER)'
+]
+let ready
+const bytes=s=>new TextEncoder().encode(s)
+const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('')
+const hash=async s=>hex(await crypto.subtle.digest('SHA-256',bytes(s)))
+const token=()=>hex(crypto.getRandomValues(new Uint8Array(24)))
+const access='(owner=? OR EXISTS (SELECT 1 FROM json_each(guests) WHERE value=?))'
+function check(ok,status=400){if(!ok)throw status}
+function validate(p){
+ const str=(s,n)=>typeof s==='string'&&s.length<=n&&s.trim()
+ check(p&&str(p.name,70)&&Array.isArray(p.people)&&p.people.length<=100&&p.people.every(s=>str(s,35))&&new Set(p.people).size===p.people.length)
+ check(typeof p.place==='string'&&p.place.length<=100&&typeof p.date==='string'&&(!p.date||/^\d{4}-\d\d-\d\d$/.test(p.date)))
+ check(Array.isArray(p.costs)&&p.costs.length<=500)
+ const valid=i=>Number.isInteger(i)&&i>=0&&i<p.people.length
+ let total=0
+ const costs=p.costs.map(({name,payer,amount,ids})=>{
+  check(str(name,60)&&valid(payer)&&Number.isSafeInteger(amount)&&amount>0&&Number.isSafeInteger(total+=amount))
+  check(Array.isArray(ids)&&ids.length&&ids.every(valid)&&new Set(ids).size===ids.length)
+  return {name,payer,amount,ids}
+ })
+ const doc=JSON.stringify({name:p.name,people:p.people,place:p.place,date:p.date,costs})
+ check(bytes(doc).length<=48000,413)
+ return doc
+}
+async function handle(req,db){
+ const now=Date.now()
+ check(req.method==='POST'&&req.headers.get('Origin')===new URL(req.url).origin&&req.headers.get('Content-Type')==='application/json',403)
+ check(db,503)
+ check(Number(req.headers.get('Content-Length')||0)<60000,413)
+ const body=await req.text()
+ check(body.length<60000,413)
+ let b
+ try{b=JSON.parse(body)}catch{throw 400}
+ const sql=(s,...args)=>args.length?db.prepare(s).bind(...args):db.prepare(s)
+ if(!ready)ready=db.batch(schema.map(s=>sql(s))).catch(e=>{ready=null;throw e})
+ await ready
+ const cookie=(v,ttl)=>'__Host-doro='+v+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+ttl
+ const result=(data={},session)=>Response.json(data,{headers:{'Cache-Control':'no-store',...(session?{'Set-Cookie':session}:{})}})
+ const sid=await hash(req.headers.get('Cookie')?.match(/(?:^|; *)__Host-doro=([a-f0-9]{48})(?:;|$)/)?.[1]||'')
+ if(b.op==='logout'){
+  await sql('DELETE FROM sessions WHERE digest=?',sid).run()
+  return result({},cookie('',0))
+ }
+ if(['register','login'].includes(b.op)){
+  const ip=await hash(req.headers.get('CF-Connecting-IP')||'local')
+  const count=await sql('INSERT INTO limits VALUES(?,?,1) ON CONFLICT(ip) DO UPDATE SET hits=CASE WHEN until<? THEN 1 ELSE hits+1 END, until=CASE WHEN until<? THEN excluded.until ELSE until END RETURNING hits',ip,now+600000,now,now).first()
+  check(count.hits<=20,429)
+  let user,secret
+  if(b.op==='register'){
+   check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=35)
+   user={id:crypto.randomUUID(),name:b.name.trim()}
+   secret=token()
+   await sql('INSERT INTO accounts VALUES(?,?,?)',user.id,user.name,await hash(secret)).run()
+  }else{
+   check(typeof b.secret==='string'&&/^[a-f0-9]{48}$/.test(b.secret),401)
+   user=await sql('SELECT id,name FROM accounts WHERE digest=?',await hash(b.secret)).first()
+   check(user,401)
+  }
+  const session=token(),ttl=2592000
+  await db.batch([sql('DELETE FROM sessions WHERE expires<?',now),sql('DELETE FROM limits WHERE until<?',now),sql('DELETE FROM sessions WHERE digest=?',sid),sql('INSERT INTO sessions VALUES(?,?,?)',await hash(session),user.id,now+ttl*1000)])
+  return result({user,secret},cookie(session,ttl))
+ }
+ const user=await sql('SELECT id,name FROM accounts JOIN sessions ON accounts.id=sessions.uid WHERE sessions.digest=? AND expires>?',sid,now).first()
+ check(user,401)
+ const u=user.id
+ if(b.op==='list'){
+  const {results}=await sql('SELECT id,owner,revision,doc,json_array_length(guests) AS members FROM outings WHERE '+access+' ORDER BY rowid DESC',u,u).all()
+  return result({user,plans:results.map(({doc,owner,...meta})=>({...JSON.parse(doc),...meta,mine:owner===u}))})
+ }
+ check(b.uid===u,401)
+ if(b.op==='join'){
+  check(typeof b.code==='string'&&b.code.length===48)
+  const row=await sql("UPDATE outings SET guests=json_insert(guests,'$[#]',?),invite=NULL WHERE invite=? AND expiry>? AND NOT "+access+" AND json_array_length(guests)<50 RETURNING id",u,await hash(b.code),now,u,u).first()
+  check(row,410)
+  return result(row)
+ }
+ if(b.op==='create'){
+  const id=crypto.randomUUID()
+  await sql('INSERT INTO outings (id,owner,doc) VALUES(?,?,?)',id,u,validate(b.plan)).run()
+  return result({id,revision:1,mine:true,members:0})
+ }
+ check(typeof b.id==='string')
+ if(b.op==='invite'){
+  const code=token()
+  check(await sql('UPDATE outings SET invite=?,expiry=? WHERE id=? AND owner=? RETURNING id',await hash(code),now+86400000,b.id,u).first(),403)
+  return result({code})
+ }
+ if(b.op==='reset'){
+  check(await sql("UPDATE outings SET guests='[]',invite=NULL WHERE id=? AND owner=? RETURNING id",b.id,u).first(),403)
+  return result()
+ }
+ check(b.op==='update'&&Number.isInteger(b.plan?.revision))
+ const row=await sql('UPDATE outings SET doc=?,revision=revision+1 WHERE id=? AND revision=? AND '+access+' RETURNING revision',validate(b.plan),b.id,b.plan.revision,u,u).first()
+ check(row,409)
+ return result(row)
+}
+export default {async fetch(req,env){
+ if(new URL(req.url).pathname!=='/api')return env.ASSETS.fetch(req)
+ try{return await handle(req,env.DB)}
+ catch(e){return Response.json({error:true},{status:typeof e==='number'?e:500,headers:{'Cache-Control':'no-store'}})}
+}}
