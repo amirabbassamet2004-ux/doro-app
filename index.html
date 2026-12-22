@@ -267,6 +267,13 @@ aside .ico{width:18px;height:18px}
 .security8 details[open] summary:after{content:'−'}
 #invite .person8 button{margin:0;width:auto}.profile .sub{padding-inline:8px}
 #signin button,#signup button{margin-bottom:10px}
+#thread81{max-height:42dvh;overflow:auto;overscroll-behavior:contain;margin:12px 0}
+#thread81>div{border-radius:16px;padding:9px 13px;background:#a892ff22;width:fit-content;max-width:88%;margin:8px 0;margin-inline-start:auto;overflow-wrap:anywhere;white-space:pre-wrap}
+#thread81 .mine81{margin-inline:0 auto;background:#a3f6da;color:#162636}
+#thread81 .mine81 small{color:#29584a}
+#exact81 input{width:55%}
+#exact81 label{margin:8px 0}
+nav:has(button:nth-child(5)) button{font-size:clamp(10px,3vw,13px);min-width:0}
 </style>
 </head>
 <body><div id="update7" role="status"></div><main id="root"></main>
@@ -533,6 +540,50 @@ async function save(){
  render()
  return true
 }
+const ideas81=[
+ ['طبیعت','Outdoors',['پیک‌نیک','Picnic'],['دوچرخه‌سواری','Cycling'],['پیاده‌روی شبانه','Night walk'],['کوه‌پیمایی','Hiking']],
+ ['هیجان','Action',['کارتینگ','Karting'],['پینت‌بال','Paintball'],['بولینگ','Bowling'],['اتاق فرار','Escape room']],
+ ['دورهمی','Hangout',['شب مافیا','Mafia night'],['کافه‌بازی','Board game café'],['سینما','Cinema'],['آشپزی گروهی','Cook together']]
+]
+function suggestions81(ideas){
+ return '<details><summary>'+t('ایده برای تفریح','Activity ideas')+'</summary>'+ideas81.map(([fa,eng,...items],i)=>'<small>'+t(fa,eng)+'</small><div class="chips">'+items.map(([a,b],j)=>ideas.includes(a)||ideas.includes(b)?'':action(t(a,b),'pick81','sub',10*i+j)).join('')+'</div>').join('')+'</details>'
+}
+function split81(p,c){
+ return '<label>'+t('روش تقسیم','Split method')+'<select name="split"><option value="equal">'+t('مساوی','Equal')+'</option><option value="custom" '+(c?.shares?'selected':'')+'>'+t('مبلغ دلخواه هر نفر','Exact amounts')+'</option></select></label><div id="exact81" '+(c?.shares?'':'hidden')+'>'+p.people.map((s,i)=>'<label class="row">'+esc(s)+'<input inputmode="numeric" name="part'+i+'" placeholder="۰" value="'+(c?.shares?.[c.ids.indexOf(i)]??'')+'"></label>').join('')+'<small id="remain81" aria-live="polite"></small></div>'
+}
+function show81(f){
+ const exact=f.elements.split.value==='custom'
+ f.querySelector('#exact81').hidden=!exact
+ f.querySelector('#equal81').hidden=exact
+ if(!exact)return
+ const parse=x=>Number(x.replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace(/[,٬ ]/g,''))
+ const n=parse(f.elements.amount.value)-Array.from(f.querySelectorAll('#exact81 input')).reduce((a,x)=>a+parse(x.value),0)
+ const out=f.querySelector('#remain81')
+ out.className=n===0?'good':'bad'
+ out.textContent=Number.isSafeInteger(n)?(n<0?t('اضافه ','Over '):t('باقی‌مانده ','Remaining '))+cash(Math.abs(n)):t('مبلغ رو بررسی کن','Check amounts')
+}
+let sending81=false
+function room81(){
+ return '<section><div class="row"><b>'+t('گفت‌وگوی گروه','Group chat')+'</b>'+refreshButton('chat81')+'</div><small>'+t('۶۰ پیام آخر برای همه‌ی اعضای فعلی و تازه‌واردها قابل مشاهده‌ست.','Current and new members can see the last 60 messages.')+'</small><div id="thread81" role="log"></div><form id="chat81" class="row"><input name="msg" required maxlength="600" autocomplete="off" placeholder="'+t('پیام بنویس…','Write a message…')+'"><button class="sub">'+t('ارسال','Send')+'</button></form></section>'
+}
+async function chat81(form){
+ const box=root.querySelector('#thread81'),p=plans[idx],input=form?.elements.msg
+ if(!box||!p||sending81||input&&!input.value.trim())return
+ if(input){sending81=true;input.readOnly=true}
+ try{
+  const {messages}=await api('chat',{id:p.id,text:input?.value})
+  if(!box.isConnected)return
+  if(input){input.value='';dirty=false}
+  const seq=messages.at(-1)?.seq||0
+  if(Number(box.dataset.last)>=seq)return
+  const bottom=input||!box.dataset.last||box.scrollHeight-box.scrollTop-box.clientHeight<45
+  box.dataset.last=seq
+  box.innerHTML=messages.map(m=>'<div class="'+(m.mine?'mine81':'')+'"><small>'+esc(m.name)+' · '+new Date(m.at).toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'})+'</small><div dir="auto">'+esc(m.txt)+'</div></div>').join('')||'<small>'+t('اولین پیام رو تو بفرست.','Start the conversation.')+'</small>'
+  if(bottom)box.scrollTop=box.scrollHeight
+ }catch(e){if(box.isConnected){if(e===403||e===401){box.textContent=message(e);delete box.dataset.last;sync()}else if(input)alert(message(e));else if(!box.dataset.last)box.textContent=message(e)}}
+ finally{if(input){input.readOnly=false;sending81=false}}
+}
+setInterval(()=>{if(cloud&&idx>=0&&tab===4&&!document.hidden&&navigator.onLine)chat81()},8000)
 function calculate(p){
  const balances=p.people.map(()=>0)
  let total=0
@@ -540,7 +591,7 @@ function calculate(p){
   total+=c.amount
   balances[c.payer]+=c.amount
   const n=c.ids.length,base=Math.floor(c.amount/n)
-  c.ids.forEach((id,i)=>balances[id]-=base+Number(i<c.amount%n))
+  c.ids.forEach((id,i)=>balances[id]-=(c.shares?.[i]??(base+Number(i<c.amount%n))))
  }
  const positive=[],negative=[],transfers=[]
  balances.forEach((value,i)=>{if(value)(value>0?positive:negative).push({i,left:Math.abs(value)})})
@@ -616,6 +667,7 @@ function polls(p,animate=false){
   if(ballot.expired)ui+='<p class="notice">'+t('مهلت تموم شد و کسی رأی نداد.','Time expired with no votes.')+'</p>'
   if(h.length)ui+=recap(h[0],ballot.last,animate)
   ui+='<small>'+t('هر عضو می‌تونه پیشنهاد بده. هزینه تقریبی وارد حساب دنگ نمی‌شه.','Anyone can suggest. Estimates do not affect balances.')+'</small>'
+  ui+=suggestions81(ideas)
   ui+='<form id="idea"><input name="title" maxlength="50" required placeholder="'+t('مثلاً بولینگ','Try bowling')+'"><div class="row"><input name="price" inputmode="numeric" placeholder="'+t('تومان برای هر نفر (اختیاری)','Toman per person (optional)')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
   ui+='<form id="options">'+(p.mine&&ideas.length>=2?settings(h):'')
   const skip=h.length&&ideas.filter(s=>s.toLowerCase()!==h[0].winner.toLowerCase()).length>=2
@@ -852,7 +904,7 @@ async function sync(){
  }catch(e){if(e===401&&valid()){home();mode='auth';render()}}
  finally{syncing=false}
 }
-root.oninput=e=>{if(e.target.form)dirty=true}
+root.oninput=e=>{if(e.target.form?.id==="cost")show81(e.target.form);if(e.target.form)dirty=true}
 setInterval(sync,20000)
 addEventListener('focus',sync)
 addEventListener('online',sync)
@@ -887,7 +939,7 @@ function wallet(){
   const amount=pos<0?0:calculate(p).balances[pos]
   if(pos>=0)for(const c of p.costs){
    const j=c.ids.indexOf(pos),n=c.ids.length
-   const share=j<0?0:Math.floor(c.amount/n)+Number(j<c.amount%n)
+   const share=j<0?0:(c.shares?.[j]??(Math.floor(c.amount/n)+Number(j<c.amount%n)))
    if(j>=0)shares.push({...c,amount:share})
    if(c.payer===pos||j>=0)entries.push({c,plan:p.name,share,paid:c.payer===pos?c.amount:0})
   }
@@ -952,8 +1004,8 @@ function render(){dirty=false
   const {total,balances,transfers}=calculate(p)
   html+='<section class="hero '+(num(total).length>10?'big':'')+(p.cover?' photo':'')+'">'+(pic(p.cover,'cover')||scene)+'<div class="copy"><h1>'+esc(p.name)+'</h1><p>'+details(p)+'</p><span class="metric">'+t('جمع خرج‌ها','Total spent')+'</span></div><b class="total">'+num(total)+' <em>'+t('تومان','Toman')+'</em></b></section>'
   if(tab===0)html+=manage(p)
-  html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle'),...(cloud?[t('رأی‌گیری','Vote')]:[])].map((s,i)=>action(ico(['people','bill','swap','vote'][i])+s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
-  if(tab===3&&cloud){
+  html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle'),...(cloud?[t('رأی‌گیری','Vote'),t('چت','Chat')]:[])].map((s,i)=>action((i===4?'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 3h16v13H9l-5 5zM8 8h8M8 11h5"/></svg>':ico(['people','bill','swap','vote'][i]))+s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
+  if(tab===4&&cloud){html+=room81()}else if(tab===3&&cloud){
    html+='<div id="pollPane">'+polls(p)+'</div>'
   }else if(tab===0){
    html+='<section><form id="person"><div class="row"><input aria-label="'+t('نام','Name')+'" name="title" required maxlength="35" placeholder="'+t('اسم هر نفر','Person’s name')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
@@ -964,7 +1016,7 @@ function render(){dirty=false
    else if(!p.costs.length||edit>=0)html+=expenseForm(p)
    else html+='<details><summary>'+t('＋ ثبت خرج جدید','＋ Add expense')+'</summary>'+expenseForm(p)+'</details><h2>'+t('خرج‌های ثبت‌شده','Expenses')+' · '+num(p.costs.length)+'</h2>'
    html+=chart(p.costs)
-   p.costs.forEach((c,i)=>html+='<section><div class="row"><b>'+esc(c.name)+'<small>'+groupName(groupOf(c))+'</small></b><span class="good">'+cash(c.amount)+'</span></div><p>'+t('پرداخت‌کننده‌ ','Paid by ')+esc(p.people[c.payer])+'</p><small>'+t('برای ','For ')+esc(c.ids.map(j=>p.people[j]).join(t('، ', ', ')))+'</small><div class="chips">'+action(t('ویرایش','Edit'),'edit','sub',i)+action(t('حذف','Delete'),'delete','sub bad',i)+'</div></section>')
+   p.costs.forEach((c,i)=>html+='<section><div class="row"><b>'+esc(c.name)+'<small>'+groupName(groupOf(c))+'</small></b><span class="good">'+cash(c.amount)+'</span></div><p>'+t('پرداخت‌کننده‌ ','Paid by ')+esc(p.people[c.payer])+'</p><small>'+t('برای ','For ')+esc(c.ids.map((j,k)=>p.people[j]+(c.shares?' · '+cash(c.shares[k]):'')).join(t('، ', ', ')))+'</small><div class="chips">'+action(t('ویرایش','Edit'),'edit','sub',i)+action(t('حذف','Delete'),'delete','sub bad',i)+'</div></section>')
   }else{
    if(!p.costs.length){
     html+=empty('bill',t('هنوز خرجی ثبت نشده','No expenses yet'),t('بعد از ثبت خرج، اینجا می‌بینی کی به کی چقدر بده.','Add an expense to see who owes whom.'),action(ico('plus')+(p.people.length?t('ثبت اولین خرج','Add first expense'):t('افزودن اعضا','Add people')),'tab','sub',p.people.length?1:0))
@@ -981,10 +1033,11 @@ function render(){dirty=false
   }
  }
  const previous=root.querySelector?.('.scroll71')?.scrollTop||0
- html+='<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 8.0</small></footer>'
+ html+='<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 8.1</small></footer>'
  root.innerHTML=p?html:'<div class="scroll71">'+html+'</div>'+dock()
  const pane=root.querySelector?.('.scroll71')
  if(pane&&previous)pane.scrollTop=previous
+ if(p&&cloud&&tab===4)chat81()
  status()
 }
 function details(p){
@@ -995,7 +1048,7 @@ function lines(p,transfers){
 }
 function expenseForm(p){
  const c=p.costs[edit]
- return '<section><form id="cost"><label>'+t('بابت چی؟','Expense')+'<input required maxlength="60" name="title" value="'+esc(c?.name||'')+'"></label><label>'+t('مبلغ به تومان','Amount in Toman')+'<input name="amount" required inputmode="numeric" value="'+(c?.amount||'')+'"></label><label>'+t('دسته‌بندی','Category')+'<select name="category">'+groups.map(k=>'<option value="'+k+'" '+((c?groupOf(c):'other')===k?'selected':'')+'>'+groupName(k)+'</option>').join('')+'</select></label><label>'+t('کی پرداخت کرد؟','Who paid?')+'<select name="payer">'+p.people.map((s,i)=>'<option value="'+i+'" '+(c?.payer===i?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'+t('بین چه کسانی تقسیم بشه؟','Split equally between')+'<div class="chips">'+p.people.map((s,i)=>'<label><input type="checkbox" name="ids" value="'+i+'" '+(!c||c.ids.includes(i)?'checked':'')+'>'+esc(s)+'</label>').join('')+'</div><button>'+(c?t('ذخیره تغییرات','Save changes'):t('＋ ثبت خرج','＋ Add expense'))+'</button></form>'+(c?action(t('لغو','Cancel'),'tab','sub',1):'')+'</section>'
+ return '<section><form id="cost"><label>'+t('بابت چی؟','Expense')+'<input required maxlength="60" name="title" value="'+esc(c?.name||'')+'"></label><label>'+t('مبلغ به تومان','Amount in Toman')+'<input name="amount" required inputmode="numeric" value="'+(c?.amount||'')+'"></label><label>'+t('دسته‌بندی','Category')+'<select name="category">'+groups.map(k=>'<option value="'+k+'" '+((c?groupOf(c):'other')===k?'selected':'')+'>'+groupName(k)+'</option>').join('')+'</select></label><label>'+t('کی پرداخت کرد؟','Who paid?')+'<select name="payer">'+p.people.map((s,i)=>'<option value="'+i+'" '+(c?.payer===i?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'+split81(p,c)+'<div id="equal81" '+(c?.shares?'hidden':'')+'>'+t('بین چه کسانی تقسیم بشه؟','Split equally between')+'<div class="chips">'+p.people.map((s,i)=>'<label><input type="checkbox" name="ids" value="'+i+'" '+(!c||c.ids.includes(i)?'checked':'')+'>'+esc(s)+'</label>').join('')+'</div></div><button>'+(c?t('ذخیره تغییرات','Save changes'):t('＋ ثبت خرج','＋ Add expense'))+'</button></form>'+(c?action(t('لغو','Cancel'),'tab','sub',1):'')+'</section>'
 }
 root.onclick=async e=>{
  const btn=e.target.closest('[data-cmd]')
@@ -1008,6 +1061,12 @@ root.onclick=async e=>{
  if(['friends8','push8','join8','decline8','befriend8','unlink8','accept8','direct8'].includes(cmd))return act8(cmd,i,p)
  if(['spin','costIdea','vote','read','dropIdea','closePoll','cancelPoll'].includes(cmd))return pollCommand(cmd,i)
  switch(cmd){
+ case 'chat81':return chat81()
+ case 'pick81':{
+  const x=root.querySelector('#idea input[name=title]')
+  x.value=t(...ideas81[Math.floor(i/10)][2+i%10]);dirty=true
+  root.querySelector('#idea input[name=price]').focus();return
+ }
  case 'page':page=i;selectedDay='';cursor=new Date();break
  case 'inbox':idx=edit=-1;tab=0;page=4;unread=0;link='';break
  case 'noticePoll':case 'notice':if(i<0)return;ballot=null;idx=i;edit=-1;tab=cmd==='noticePoll'?3:1;page=0;if(tab===3){render();return pollCall()}break
@@ -1058,6 +1117,7 @@ root.onclick=async e=>{
 root.onsubmit=async e=>{
  e.preventDefault()
  const f=new FormData(e.target),name=(f.get('title')||'').trim(),p=plans[idx]
+ if(e.target.id==='chat81')return chat81(e.target)
  if(e.target.id==='idea'&&name){
   const price=readCost(f.get('price'))
   if(price!==false)return pollCall('add',{idea:name,price})
@@ -1103,8 +1163,18 @@ root.onsubmit=async e=>{
   const raw=f.get('amount').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace(/[,٬ ]/g,'')
   const amount=Number(raw),ids=f.getAll('ids').map(Number)
   if(!/^\d+$/.test(raw)||amount<1||!Number.isSafeInteger(amount+calculate(p).total-(p.costs[edit]?.amount||0)))return alert(t('مبلغ صحیح و مثبت وارد کن','Enter a valid whole amount'))
+  let shares
+  if(f.get('split')==='custom'){
+   shares=[];ids.length=0
+   for(let j=0;j<p.people.length;j++){
+    const n=readCost(f.get('part'+j))
+    if(n===false)return
+    if(n){ids.push(j);shares.push(n)}
+   }
+   if(shares.reduce((a,b)=>a+b,0)!==amount)return alert(t('جمع سهم‌ها باید برابر مبلغ خرج باشه.','Shares must add up to the expense.'))
+  }
   if(!ids.length)return alert(t('حداقل یک نفر رو انتخاب کن','Select at least one person'))
-  const cost={name,amount,ids,at:edit<0?Date.now():p.costs[edit]?.at,category:f.get("category")||groupOf({name}),payer:Number(f.get('payer'))}
+  const cost={name,amount,ids,shares,at:edit<0?Date.now():p.costs[edit]?.at,category:f.get("category")||groupOf({name}),payer:Number(f.get('payer'))}
   if(edit<0)p.costs.unshift(cost)
   else p.costs[edit]=cost
   edit=-1

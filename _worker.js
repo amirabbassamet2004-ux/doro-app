@@ -96,6 +96,8 @@ async function social(sql,b,u,now,notify){
 }
 const photoOK=s=>typeof s==='string'&&(!s||s.length<=38000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(s))
 const schema=[...extra,
+ 'CREATE TABLE IF NOT EXISTS chat81(seq INTEGER PRIMARY KEY AUTOINCREMENT,room TEXT NOT NULL,author TEXT NOT NULL,txt TEXT NOT NULL,at INTEGER NOT NULL)',
+ 'CREATE INDEX IF NOT EXISTS chat_room81 ON chat81(room,seq)',
  'CREATE TABLE IF NOT EXISTS profiles (uid TEXT PRIMARY KEY, handle TEXT UNIQUE COLLATE NOCASE, photo TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS polls (outing TEXT PRIMARY KEY,body TEXT NOT NULL,version INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT UNIQUE NOT NULL)',
@@ -117,10 +119,11 @@ function validate(p){
  check(Array.isArray(p.costs)&&p.costs.length<=500)
  const valid=i=>Number.isInteger(i)&&i>=0&&i<p.people.length
  let total=0
- const costs=p.costs.map(({name,payer,amount,ids,category,at})=>{
+ const costs=p.costs.map(({name,payer,amount,ids,category,at,shares})=>{
   check(str(name,60)&&valid(payer)&&Number.isSafeInteger(amount)&&amount>0&&Number.isSafeInteger(total+=amount))
   check(Array.isArray(ids)&&ids.length&&ids.every(valid)&&new Set(ids).size===ids.length)
-  return {name,payer,amount,ids,at:Number.isSafeInteger(at)&&at>0&&at<=8640000000000000?at:undefined,category:['food','ride','stay','fun','other'].includes(category)?category:'other'}
+  if(shares!==undefined)check(Array.isArray(shares)&&shares.length===ids.length&&shares.every(n=>Number.isSafeInteger(n)&&n>0)&&shares.reduce((a,b)=>a+b,0)===amount)
+  return {name,payer,amount,ids,shares,at:Number.isSafeInteger(at)&&at>0&&at<=8640000000000000?at:undefined,category:['food','ride','stay','fun','other'].includes(category)?category:'other'}
  })
  const doc=JSON.stringify({name:p.name,people:p.people,place:p.place,date:p.date,costs})
  check(bytes(doc).length<=65000,413)
@@ -326,6 +329,17 @@ async function handle(req,db,ctx){
   return result({id,revision:1,mine:true,members:0})
  }
  check(typeof b.id==='string')
+ if(b.op==='chat'){
+  check(await sql('SELECT id FROM outings WHERE id=? AND '+access,b.id,u,u).first(),403)
+  if(b.text!==undefined){
+   check(typeof b.text==='string'&&b.text.trim()&&b.text.length<=600)
+   const row=await sql('INSERT INTO chat81(room,author,txt,at) SELECT id,?,?,? FROM outings WHERE id=? AND '+access+' AND (SELECT count(*) FROM chat81 WHERE room=? AND author=? AND at>?)<12 RETURNING seq',u,b.text.trim(),now,b.id,u,u,b.id,u,now-30000).first()
+   check(row,429)
+   await sql('DELETE FROM chat81 WHERE room=? AND seq<(SELECT seq FROM chat81 WHERE room=? ORDER BY seq DESC LIMIT 1 OFFSET 59)',b.id,b.id).run()
+  }
+  const {results}=await sql('SELECT seq,name,txt,at,author=? mine FROM chat81 JOIN accounts ON author=accounts.id WHERE room=? AND EXISTS(SELECT 1 FROM outings WHERE id=? AND '+access+') ORDER BY seq DESC LIMIT 60',u,b.id,b.id,u,u).all()
+  return result({messages:results.reverse()})
+ }
  if(b.op==='poll'){
   const output=await poll(b,u,sql,now)
   if(b.action==='start'&&output.active)await groupNotify('poll')
