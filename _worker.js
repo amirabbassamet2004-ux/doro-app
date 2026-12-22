@@ -28,6 +28,12 @@ function validate(p){
  check(bytes(doc).length<=48000,413)
  return doc
 }
+function draw(n){
+ const limit=Math.floor(4294967296/n)*n
+ let x
+ do{x=crypto.getRandomValues(new Uint32Array(1))[0]}while(x>=limit)
+ return x%n
+}
 async function poll(b,u,sql,now){
  const id=b.id
  for(let retry=0;retry<5;retry++){
@@ -36,47 +42,74 @@ async function poll(b,u,sql,now){
   const members=[row.owner,...JSON.parse(row.guests)],mine=row.owner===u
   const state=row.body?JSON.parse(row.body):{ideas:[],round:0,active:null,history:[]}
   const a=state.active, ideas=state.ideas
+  const prices=state.prices??=ideas.map(()=>null)
+  const price=s=>prices[ideas.indexOf(s)]??null
+  const validPrice=x=>x==null||Number.isSafeInteger(x)&&x>=0&&x<=1e12
   if(a)for(const who of Object.keys(a.votes))if(!members.includes(who))delete a.votes[who]
-  const counts=()=>a.options.map((_,i)=>Object.values(a.votes).filter(v=>v===i).length)
-  function view(){
-   return {ideas,round:state.round,history:state.history,size:members.length,version:state.version||0,
-    active:state.active?{options:state.active.options,counts:state.active.options.map((_,i)=>Object.values(state.active.votes).filter(v=>v===i).length),myVote:state.active.votes[u]??-1}:null}
+  const counts=x=>x.options.map((_,i)=>Object.values(x.votes).filter(v=>v===i).length)
+  async function view(){
+   const x=state.active
+   let names
+   if(x?.visible){
+    const {results}=await sql('SELECT id,name FROM accounts WHERE id IN (SELECT value FROM json_each(?))',JSON.stringify(Object.keys(x.votes))).all()
+    names=x.options.map((_,i)=>results.filter(r=>x.votes[r.id]===i).map(r=>r.name))
+   }
+   return {ideas,prices,round:state.round,history:state.history,size:members.length,version:state.version||0,serverTime:Date.now(),expired:state.expired||false,
+    active:x?{options:x.options,counts:counts(x),visible:!!x.visible,names,end:x.end||0,myVote:x.votes[u]??-1}:null}
   }
-  if(b.action==='read')return view()
-  if(b.action!=='vote')check(b.version===(row.version||0),409)
-  if(['start','close','cancel','remove'].includes(b.action))check(mine,403)
-  if(b.action==='add'){
-   check(!a,409)
-   check(typeof b.idea==='string')
-   const idea=b.idea.normalize('NFC').trim().replace(/\s+/gu,' ')
-   check(idea&&idea.length<=50&&ideas.length<30&&!ideas.some(x=>x.toLowerCase()===idea.toLowerCase()),422)
-   ideas.push(idea)
-  }else if(b.action==='remove'){
-   check(!a&&ideas.includes(b.idea),409)
-   ideas.splice(ideas.indexOf(b.idea),1)
-  }else if(b.action==='start'){
-   check(!a,409)
-   check(Array.isArray(b.options)&&b.options.length>=2&&b.options.length<=30&&b.options.every(x=>ideas.includes(x))&&new Set(b.options).size===b.options.length,422)
-   state.round++
-   state.active={options:b.options,votes:{}}
+  function finish(winner,kind,at,options){
+   state.history.unshift({round:state.round,winner,kind,at,price:price(winner),total:a?Object.keys(a.votes).length:0,count:a?counts(a)[a.options.indexOf(winner)]:0})
+   state.history.length=Math.min(30,state.history.length)
+   state.last={options,counts:a?counts(a):[],index:options.indexOf(winner)}
+   state.active=null
+  }
+  const timedOut=a?.end&&a.end<=now
+  if(timedOut){
+   const tally=counts(a),max=Math.max(...tally),top=a.options.filter((_,i)=>tally[i]===max)
+   if(max)finish(top[draw(top.length)],top.length>1?'tie':'timer',a.end,a.options)
+   else {state.active=null;state.expired=true}
   }else{
-   check(a&&state.round===b.round,409)
-   if(b.action==='vote'){
-    check(Number.isInteger(b.choice)&&b.choice>=0&&b.choice<a.options.length)
-    a.votes[u]=b.choice
-   }else if(b.action==='close'){
-    const tally=counts(),max=Math.max(...tally)
-    check(max>0&&Number.isInteger(b.choice)&&tally[b.choice]===max,409)
-    state.history.unshift({round:state.round,winner:a.options[b.choice],count:max,total:Object.keys(a.votes).length,at:now})
-    state.history.length=Math.min(30,state.history.length)
-    state.active=null
-   }else if(b.action==='cancel')state.active=null
-   else check(false)
+   if(b.action==='read')return {...await view(),last:state.last}
+   if(b.action!=='vote')check(b.version===(row.version||0),409)
+   if(['start','close','cancel','remove','spin','price'].includes(b.action))check(mine,403)
+   if(b.action==='add'){
+    check(!a,409)
+    check(typeof b.idea==='string'&&validPrice(b.price))
+    const idea=b.idea.normalize('NFC').trim().replace(/\s+/gu,' ')
+    check(idea&&idea.length<=50&&ideas.length<30&&!ideas.some(x=>x.toLowerCase()===idea.toLowerCase()),422)
+    ideas.push(idea);prices.push(b.price??null)
+   }else if(['remove','price'].includes(b.action)){
+    check(!a&&ideas.includes(b.idea),409)
+    const i=ideas.indexOf(b.idea)
+    if(b.action==='price'){check(validPrice(b.price));prices[i]=b.price??null}
+    else{ideas.splice(i,1);prices.splice(i,1)}
+   }else if(['start','spin'].includes(b.action)){
+    check(!a,409)
+    const opts=b.options,minutes=b.minutes??0,skip=b.skip??0
+    check([0,5,15,30,60,180,1440].includes(minutes)&&[0,1,3].includes(skip))
+    const blocked=state.history.slice(0,skip).map(x=>x.winner.toLowerCase())
+    check(Array.isArray(opts)&&opts.length>=2&&opts.length<=30&&opts.every(x=>ideas.includes(x)&&!blocked.includes(x.toLowerCase()))&&new Set(opts).size===opts.length,422)
+    state.round++;state.expired=false
+    if(b.action==='spin')finish(opts[draw(opts.length)],'spin',now,opts)
+    else state.active={options:opts,votes:{},visible:b.visible===true,end:minutes?now+minutes*60000:0}
+   }else{
+    check(a&&state.round===b.round,409)
+    if(b.action==='vote'){
+     check(!a.visible||b.publicConsent===true,409)
+     check(Number.isInteger(b.choice)&&b.choice>=0&&b.choice<a.options.length)
+     a.votes[u]=b.choice
+    }else if(b.action==='close'){
+     const tally=counts(a),max=Math.max(...tally)
+     check(max>0&&Number.isInteger(b.choice)&&tally[b.choice]===max,409)
+     finish(a.options[b.choice],'vote',now,a.options)
+    }else if(b.action==='cancel')state.active=null
+    else check(false)
+   }
   }
   state.version=(row.version||0)+1
   const doc=JSON.stringify(state)
   const saved=await sql('INSERT INTO polls(outing,body,version) SELECT id,?,? FROM outings WHERE id=? AND owner=? AND guests=? ON CONFLICT(outing) DO UPDATE SET body=excluded.body,version=excluded.version WHERE polls.version=? RETURNING version',doc,state.version,id,row.owner,row.guests,row.version||0).first()
-  if(saved)return view()
+  if(saved)return {...await view(),last:state.last,late:!!timedOut&&b.action!=='read'}
  }
  check(false,409)
 }

@@ -171,6 +171,35 @@ nav:has(button:nth-child(4)) .ico{width:19px}
 .light .chips label:has(:checked){background:#d6c6ff}
 button.sub+button.sub{margin-inline-start:4px}
 .switch button.sub+button.sub{margin:0}
+.poll .option b{white-space:nowrap;font-size:13px}
+.poll .option small,#options label small{margin:2px 0;font-size:12px;color:inherit}
+.option.old{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:12px;gap:8px}
+#idea>input{margin-bottom:8px}
+#options label:has(input:disabled){opacity:.5;text-decoration:line-through}
+#options .entry{gap:4px}
+#options .entry button{padding:7px}
+#options .public{padding:12px;border:1px solid var(--edge);border-radius:14px}
+.notice,#countdown{background:#a99ffa1c;color:var(--lilac);padding:10px 12px;border-radius:14px;font-size:14px}
+#countdown{color:var(--mint);font-variant-numeric:tabular-nums}
+.wheelBtn,.light .wheelBtn{margin-top:9px;color:#221637;background:#c7afff}
+.recap{margin-block:14px;padding:14px 8px;background:linear-gradient(125deg,#9370ec26,#66dbbd15);border-radius:19px;text-align:center}
+.prize strong{font-size:23px;color:var(--mint);display:block;overflow-wrap:anywhere}
+.prize>div{font-size:31px}
+.prize small{margin:0}
+.roulette{position:relative;width:222px;max-width:100%;margin:12px auto;direction:ltr}
+.disk{position:relative;aspect-ratio:1;border:4px solid #fff9;border-radius:50%;transform:rotate(var(--stop));box-shadow:0 6px 24px #15132b40}
+.disk b{position:absolute;inset:calc(50% - 9px);font:700 12px/18px system-ui;color:#201832}
+.roulette:before{content:"";position:absolute;z-index:1;top:-8px;left:calc(50% - 12px);border:12px solid transparent;border-top:26px solid #fff;filter:drop-shadow(0 2px 4px #18152766)}
+.disk:after{content:"D";position:absolute;inset:39%;display:grid;place-items:center;color:#a6f2d4;background:#21193c;border:3px solid white;border-radius:50%;font:bold 20px Arial;transform:rotate(calc(0deg - var(--stop)))}
+.legend{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 12px;font-size:13px}
+.legend i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#191627;font-style:normal}
+@media(prefers-reduced-motion:no-preference){
+ .celebrate .disk{animation:roll 3s cubic-bezier(.15,.55,.13,1) both}
+ .celebrate .prize{animation:pop .55s both}
+ .spun.celebrate .prize{animation-delay:3s}
+ @keyframes roll{from{transform:rotate(0)}to{transform:rotate(var(--stop))}}
+ @keyframes pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.09)}100%{opacity:1;transform:scale(1)}}
+}
 </style>
 </head>
 <body><main id="root"></main>
@@ -347,38 +376,100 @@ function calculate(p){
  return {total,balances,transfers}
 }
 let page=0,ballot=null,requestNo=0,checking=false
-function polls(p){
+const palette=['#b39aff','#66dbbd','#f4ac81','#78bcff','#f998bf','#f5d679','#b9df75']
+function priceText(x){return x==null?'':'<small>'+cash(x)+t(' برای هر نفر',' per person')+'</small>'}
+function readCost(value){
+ const raw=String(value??'').trim().replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace(/[,٬ ]/g,'')
+ if(!raw)return null
+ if(!/^\d+$/.test(raw)||Number(raw)>1e12){alert(t('هزینه رو به تومان و با عدد صحیح وارد کن.','Enter a whole amount in tomans.'));return false}
+ return Number(raw)
+}
+function graph(opts,counts,a){
+ const total=counts.reduce((x,y)=>x+y,0)
+ return opts.map((s,i)=>{
+  const pct=Math.round(counts[i]*100/(total||1)),selected=a?.myVote===i
+  const label='<span class="meter" style="width:'+pct+'%;background:'+palette[i%7]+'40"></span><span>'+(selected?'✓ ':'')+esc(s)+(a?priceText(ballot.prices?.[ballot.ideas.indexOf(s)]):'')+'</span><b>'+num(pct)+t('٪','%')+' · '+num(counts[i])+t(' رأی',' votes')+'</b>'
+  return (a?action(label,'vote',selected?'option picked':'option',i):'<div class="option old">'+label+'</div>')+(a?.names?.[i]?.length?'<small>'+esc(a.names[i].join(t('، ',', ')))+'</small>':'')
+ }).join('')
+}
+function wheel(last){
+ const n=last.options.length,step=360/n,angle=1800-(last.index+.5)*step
+ const slices=last.options.map((_,i)=>palette[i%7]+' '+i*step+'deg '+(i+1)*step+'deg').join(',')
+ return '<div class="roulette"><div class="disk" style="background:conic-gradient('+slices+');--stop:'+angle+'deg">'+last.options.map((_,i)=>'<b style="transform:rotate('+((i+.5)*step)+'deg) translateY(-91px) rotate('+(-(i+.5)*step-angle)+'deg)">'+num(i+1)+'</b>').join('')+'</div></div><div class="legend">'+last.options.map((s,i)=>'<span><i style="background:'+palette[i%7]+'">'+num(i+1)+'</i> '+esc(s)+'</span>').join('')+'</div>'
+}
+function recap(x,last,animate){
+ const spin=x.kind==='spin'&&last
+ return '<div class="recap '+(animate?'celebrate ':'')+(spin?'spun':'')+'">'+(spin?wheel(last):'')+'<div class="prize"><div aria-hidden="true">🏆</div><small>'+t('انتخاب گروه','Group pick')+' · '+(spin?t('گردونه شانس','Wheel'):x.kind==='tie'?t('قرعه بین نفرات اول','Tie draw'):t('رأی‌گیری','Poll'))+'</small><strong>'+esc(x.winner)+'</strong>'+priceText(x.price)+'</div></div>'+(last?.counts?.length?'<details><summary>'+t('نتیجه دور قبل','Last results')+'</summary>'+graph(last.options,last.counts,null)+'</details>':'')
+}
+function settings(h){
+ const skipDefault=h.length&&ballot.ideas.filter(s=>s.toLowerCase()!==h[0].winner.toLowerCase()).length>=2?1:0
+ return (h.length?'<label>'+t('جلوگیری از تکرار','Avoid repeats')+'<select name="skip"><option value="0">'+t('همه گزینه‌ها','All options')+'</option><option value="1" '+(skipDefault?'selected':'')+'>'+t('حذف برنده دور قبل از این دور','Skip last winner')+'</option><option value="3">'+t('کنار گذاشتن برنده‌های ۳ دور اخیر','Skip last 3 winners')+'</option></select></label>':'')
+}
+function filterIdeas(form){
+ const blocked=ballot.history.slice(0,Number(form.elements.skip?.value||0)).map(x=>x.winner.toLowerCase())
+ form.querySelectorAll('[name=choice]').forEach(el=>{
+  const off=blocked.includes(ballot.ideas[el.value].toLowerCase())
+  if(el.disabled&&!off)el.checked=true
+  el.disabled=off
+  if(off)el.checked=false
+ })
+}
+function prefs(){
+ return '<label>'+t('مهلت رأی‌گیری','Poll duration')+'<select name="minutes">'+[0,5,15,30,60,180,1440].map(m=>'<option value="'+m+'">'+(!m?t('پایان دستی','Manual close'):m<60?num(m)+t(' دقیقه',' min'):num(m/60)+t(' ساعت',' h'))+'</option>').join('')+'</select></label><small>'+t('در پایان زمان، تساوی با قرعه بین گزینه‌های اول حل می‌شه.','Timed ties are drawn among the leaders.')+'</small><label class="public"><input type="checkbox" name="visible"> '+t('نمایش نام رأی‌دهنده‌ها در این دور','Show voters’ names this round')+'</label><small>'+t('در حالت مخفی، اعضا فقط تعداد و درصد رأی‌ها رو می‌بینن.','Hidden by default. Members see only totals and percentages.')+'</small><button class="cta">'+t('شروع رأی‌گیری','Start poll')+'</button>'+action(t('🎡 قرعه‌کشی بدون رأی','🎡 Spin without voting'),'spin','wheelBtn')
+}
+function polls(p,animate=false){
  if(!ballot||ballot.id!==p.id)return empty('vote',t('رأی‌گیری گروه','Group poll'),t('گزینه‌ها و رأی‌ها رو از گروه بگیر.','Load group choices.'),action(t('نمایش','Load'),'read'))
- const {ideas,active:a,round,history:h,size}=ballot
+ const {ideas,active:a,round,history:h,size,prices=[]}=ballot
  let ui='<section class="poll"><div class="row"><b>'+t('این بار کجا بریم؟','Where this time?')+'</b>'+refreshButton('read')+'</div>'
  if(a){
   const n=a.counts.reduce((x,y)=>x+y,0),max=Math.max(...a.counts),tie=a.counts.filter(v=>v===max).length>1
   ui+='<small>'+t('دور ','Round ')+num(round)+' · '+num(n)+t(' رأی از ',' of ')+num(size)+t(' حساب',' votes')+'</small>'
-  a.options.forEach((s,i)=>{
-   const chosen=a.myVote===i
-   ui+=action('<span class="meter" style="width:'+Math.round(a.counts[i]*100/(n||1))+'%"></span><span>'+(chosen?'✓ ':'')+esc(s)+'</span><b>'+num(a.counts[i])+'</b>','vote',chosen?'option picked':'option',i)
-  })
-  ui+='<small>'+t('با لمس گزینه رأی بده یا رأیت رو تغییر بده. هر حساب یک رأی داره.','Tap to vote or change your choice. One vote per account.')+'</small>'
+  ui+='<p class="notice">'+(a.visible?t('عمومی · اسمت کنار رأیت دیده می‌شه','Public · your name appears beside your vote'):t('مخفی · نام رأی‌دهنده‌ها نمایش داده نمی‌شه','Hidden · voter names are private'))+'</p>'
+  if(a.end)ui+='<p id="countdown">'+t('پایان · ','Ends · ')+new Date(a.end).toLocaleString(locale())+'</p>'
+  ui+=graph(a.options,a.counts,a)
+  ui+='<small>'+t('برای تغییر رأی روی گزینه دیگه بزن.','Tap another option to change your vote.')+'</small>'
   if(p.mine){
-   if(n&&tie)ui+='<p>'+t('رأی‌ها برابرن. از بین گزینه‌های اول انتخاب کن یا منتظر رأی‌های بیشتر بمون.','Tied. Choose a leader or wait for more votes.')+'</p>'
+   if(n&&tie)ui+='<p>'+t('تساوی! می‌تونی یکی از گزینه‌های اول رو انتخاب کنی یا منتظر بمونی.','Tied. Choose a leader or wait.')+'</p>'
    if(n)a.options.forEach((s,i)=>{if(a.counts[i]===max)ui+=action(t('انتخاب نهایی · ','Finish · ')+esc(s),'closePoll','cta',i)})
    ui+=action(t('لغو این دور','Cancel round'),'cancelPoll','sub bad')
   }
  }else{
-  if(h.length)ui+='<div class="result">'+ico('check')+t('انتخاب قبلی گروه · ','Last pick · ')+esc(h[0].winner)+'</div>'
-  ui+='<small>'+t('همه می‌تونن پیشنهاد بدن. سازنده حداقل دو گزینه رو برای این دور انتخاب می‌کنه.','Anyone can suggest. The owner picks at least two options.')+'</small>'
-  ui+='<form id="idea"><div class="row"><input name="title" maxlength="50" required placeholder="'+t('مثلاً بولینگ','Try bowling')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
-  ui+='<form id="options">'
+  if(ballot.expired)ui+='<p class="notice">'+t('مهلت تموم شد و کسی رأی نداد.','Time expired with no votes.')+'</p>'
+  if(h.length)ui+=recap(h[0],ballot.last,animate)
+  ui+='<small>'+t('هر عضو می‌تونه پیشنهاد بده. هزینه تقریبی وارد حساب دنگ نمی‌شه.','Anyone can suggest. Estimates do not affect balances.')+'</small>'
+  ui+='<form id="idea"><input name="title" maxlength="50" required placeholder="'+t('مثلاً بولینگ','Try bowling')+'"><div class="row"><input name="price" inputmode="numeric" placeholder="'+t('تومان برای هر نفر (اختیاری)','Toman per person (optional)')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
+  ui+='<form id="options">'+(p.mine&&ideas.length>=2?settings(h):'')
+  const skip=h.length&&ideas.filter(s=>s.toLowerCase()!==h[0].winner.toLowerCase()).length>=2
   ideas.forEach((s,i)=>{
-   ui+='<div class="row entry"><label>'+(p.mine?'<input type="checkbox" name="choice" value="'+i+'" '+(ideas.length>2&&s===h[0]?.winner?'':'checked')+'> ':'')+esc(s)+'</label>'+(p.mine?action(t('حذف','Delete'),'dropIdea','sub bad',i):'')+'</div>'
+   ui+='<div class="row entry"><label>'+(p.mine?'<input type="checkbox" name="choice" value="'+i+'" '+(skip&&s.toLowerCase()===h[0].winner.toLowerCase()?'disabled':'checked')+'> ':'')+esc(s)+priceText(prices[i])+'</label>'+(p.mine?action(t('هزینه','Cost'),'costIdea','sub',i)+action(t('حذف','Delete'),'dropIdea','sub bad',i):'')+'</div>'
   })
-  if(p.mine&&ideas.length>=2)ui+='<button class="cta">'+t('شروع رأی‌گیری','Start poll')+'</button>'
+  if(p.mine&&ideas.length>=2)ui+=prefs()
+  else ui+='<small>'+t('برای شروع، سازنده باید حداقل دو تفریح انتخاب کنه.','The host needs at least two activities.')+'</small>'
   ui+='</form>'
  }
  ui+='</section>'
- if(h.length)ui+='<h2>'+t('انتخاب‌های گروه','Past picks')+'</h2><section>'+h.map(x=>'<div class="row entry"><span>'+esc(x.winner)+'<small>'+new Date(x.at).toLocaleDateString(locale())+'</small></span><b>'+num(x.count)+t(' از ',' of ')+num(x.total)+t(' رأی',' votes')+'</b></div>').join('')+'</section>'
+ if(h.length)ui+='<h2>'+t('انتخاب‌های گروه','Past picks')+'</h2><section>'+h.map(x=>'<div class="row entry"><span>'+esc(x.winner)+'<small>'+new Date(x.at).toLocaleDateString(locale())+'</small></span><b>'+(x.kind==='spin'?t('گردونه','Wheel'):num(x.count)+t(' از ',' of ')+num(x.total)+t(' رأی',' votes'))+'</b></div>').join('')+'</section>'
  return ui
 }
+function startRound(f,spin){
+ const options=f.getAll('choice').map(i=>ballot.ideas[i])
+ if(options.length<2)return alert(t('حداقل دو گزینه انتخاب کن.','Select two or more ideas.'))
+ if(spin&&!confirm(t('گردونه یکی از گزینه‌های انتخاب‌شده رو به عنوان برنده ثبت کنه؟','Draw and save a winner now?')))return
+ return pollCall(spin?'spin':'start',{options,skip:Number(f.get('skip')||0),minutes:Number(f.get('minutes')||0),visible:!!f.get('visible')})
+}
+let expiryCheck=0
+setInterval(()=>{
+ const a=ballot?.active
+ if(!a?.end||tab!==3||!cloud||document.hidden)return
+ const clock=document.querySelector('#countdown')
+ if(!clock)return
+ const secs=Math.max(0,Math.ceil((a.end-Date.now()-(ballot.offset||0))/1000))
+ clock.textContent=secs?t('زمان باقی‌مانده · ','Time left · ')+[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(v=>String(v).padStart(2,'0')).join(':'):t('مهلت تمام شد','Voting ended')
+ if(!secs&&!busy&&!checking&&Date.now()>expiryCheck){
+  expiryCheck=Date.now()+5000
+  pollCall('read',{},true)
+ }
+},1000)
 async function pollCall(action='read',extra={},quiet=false){
  const p=plans[idx]
  if(!p?.id||!cloud||busy)return
@@ -388,9 +479,14 @@ async function pollCall(action='read',extra={},quiet=false){
   const data=await api('poll',{id:p.id,action,version:old?.version,round:old?.round,...extra})
   if(seq!==requestNo||plans[idx]!==p||tab!==3)return
   if(quiet&&data.version===old.version&&data.size===old.size)return
-  ballot={...data,id:p.id}
+  ballot={...data,id:p.id,offset:(data.serverTime||Date.now())-Date.now()}
   const pane=document.querySelector('#pollPane')
-  if(pane)pane.innerHTML=polls(p)
+  if(pane){
+   const celebrate=data.history.length&&data.history[0].round!==old?.history[0]?.round&&(action==='spin'||action==='close'||old?.active)
+   pane.innerHTML=polls(p,celebrate)
+   if(celebrate)pane.scrollIntoView?.({block:'start'})
+  }
+  if(data.late)alert(t('مهلت تموم شده و تغییر ثبت نشد.','Poll ended before this change.'))
  }catch(e){
   if(quiet)return
   if(e===401){home();mode='auth';render()}
@@ -406,7 +502,14 @@ setInterval(async()=>{
 },15000)
 function pollCommand(cmd,i){
  if(cmd==='read')return pollCall()
- if(cmd==='vote')return pollCall('vote',{choice:i})
+ if(cmd==='vote')return pollCall('vote',{choice:i,publicConsent:!!ballot.active.visible})
+ if(cmd==='spin')return startRound(new FormData(document.querySelector('#options')),true)
+ if(cmd==='costIdea'){
+  const value=prompt(t('هزینه هر نفر به تومان، برای پاک کردن خالی بذار','Toman per person, blank to clear'),ballot.prices?.[i]??'')
+  if(value===null)return
+  const price=readCost(value)
+  if(price!==false)return pollCall('price',{idea:ballot.ideas[i],price})
+ }
  if(cmd==='dropIdea'&&confirm(t('از فهرست پیشنهادها حذف بشه؟','Remove suggestion?')))return pollCall('remove',{idea:ballot.ideas[i]})
  if(cmd==='closePoll'&&confirm(t('رأی‌گیری با این انتخاب بسته بشه؟ ','End this round with ')+ballot.active.options[i]))return pollCall('close',{choice:i})
  if(cmd==='cancelPoll'&&confirm(t('این دور بدون ثبت نتیجه لغو بشه؟','Cancel without saving a result?')))return pollCall('cancel')
@@ -441,6 +544,7 @@ function wallet(){
 }
 root.onchange=e=>{
  const el=e.target
+ if(el.name==='skip')return filterIdeas(el.form)
  if(el.dataset.me===undefined)return
  const p=plans[Number(el.dataset.me)]
  if(el.value==='')localStorage.removeItem(identity(p))
@@ -505,7 +609,7 @@ function render(){
    if(p.costs.length)html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
   }
  }
- root.innerHTML=html+(!p?dock():'')+'<footer>'+(cloud?t('برای دیدن تغییرات بقیه، تازه‌سازی کن. ویرایش فقط آنلاین انجام می‌شه.','Refresh for updates. Online editing only.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 5.1</small></footer>'
+ root.innerHTML=html+(!p?dock():'')+'<footer>'+(cloud?t('برای دیدن تغییرات بقیه، تازه‌سازی کن. ویرایش فقط آنلاین انجام می‌شه.','Refresh for updates. Online editing only.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 6.0</small></footer>'
  status()
 }
 function details(p){
@@ -526,7 +630,7 @@ root.onclick=async e=>{
  if(['dismiss','online','local','invite','reset','join','logout','copy','refresh','continue'].includes(btn.dataset.cmd))return cloudAction(btn.dataset.cmd,p)
  if(['open','back'].includes(btn.dataset.cmd))link=''
  const cmd=btn.dataset.cmd
- if(['vote','read','dropIdea','closePoll','cancelPoll'].includes(cmd))return pollCommand(cmd,i)
+ if(['spin','costIdea','vote','read','dropIdea','closePoll','cancelPoll'].includes(cmd))return pollCommand(cmd,i)
  switch(cmd){
  case 'page':page=i;break
  case 'theme':localStorage.setItem('doro-theme',document.documentElement.className==='light'?'dark':'light');break
@@ -572,12 +676,12 @@ root.onclick=async e=>{
 root.onsubmit=async e=>{
  e.preventDefault()
  const f=new FormData(e.target),name=(f.get('title')||'').trim(),p=plans[idx]
- if(e.target.id==='idea'&&name)return pollCall('add',{idea:name})
- if(e.target.id==='options'){
-  const options=f.getAll('choice').map(i=>ballot.ideas[i])
-  if(options.length<2)return alert(t('حداقل دو گزینه انتخاب کن.','Select two or more ideas.'))
-  return pollCall('start',{options})
+ if(e.target.id==='idea'&&name){
+  const price=readCost(f.get('price'))
+  if(price!==false)return pollCall('add',{idea:name,price})
+  return
  }
+ if(e.target.id==='options')return startRound(f,false)
  if(busy)return
  if(e.target.id==='signup'&&name)return run(async()=>{const r=await api('register',{name});user=r.user;secret=r.secret;mode=''})
  if(e.target.id==='signin')return run(async()=>{await api('login',{secret:name});await loadCloud()})
