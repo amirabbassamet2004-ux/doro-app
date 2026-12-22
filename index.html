@@ -274,6 +274,8 @@ aside .ico{width:18px;height:18px}
 #exact81 input{width:55%}
 #exact81 label{margin:8px 0}
 nav:has(button:nth-child(5)) button{font-size:clamp(10px,3vw,13px);min-width:0}
+.summary82{background:linear-gradient(130deg,#a78bf51c,#66dbbd15)}
+.summary82 .row{margin:14px 0}.summary82 span b{display:block;color:var(--mint,inherit);margin-top:5px}
 </style>
 </head>
 <body><div id="update7" role="status"></div><main id="root"></main>
@@ -295,6 +297,8 @@ async function api(op,args={}){
 }
 function message(e){
  return ({
+ 424:t('نام کاربری باید متعلق به یکی از مهمان‌های عضو باشه و قبلاً به اسم دیگه‌ای وصل نشده باشه.','Use a joined guest’s username not linked to another name.'),
+ 423:t('اول تکلیف پرداخت‌های در انتظار رو مشخص کن.','Resolve pending payments before editing expenses.'),
  422:t('این نام کاربری قبلاً انتخاب شده.','Username taken.'),
  406:t('این ایمیل قابل استفاده نیست.','Email unavailable.'),
  412:t('قبلاً دعوت شده یا عضو دورهمیه.','Already invited or a member.'),
@@ -338,7 +342,7 @@ async function run(fn){
 function saveCloud(){
  return run(async()=>{
   const plan=plans[idx]
-  const meta=await api(plan.id?'update':'create',{id:plan.id,plan})
+  const meta=await api(plan.id?'update':'create',{id:plan.id,plan:{...plan,book:undefined}})
   Object.assign(plan,meta)
   backup=JSON.stringify(plans)
  })
@@ -520,7 +524,7 @@ async function cloudAction(cmd,p){
   if(cmd==='continue'){secret='';home();render();await loadCloud()}
   if(cmd==='refresh'||cmd==='online'){await loadCloud(p?.id);if(tab===3&&idx>=0)ballot={...await api('poll',{id:p.id,action:'read'}),id:p.id}}
   if(cmd==='invite')link=location.origin+'/#join='+(await api('invite',{id:p.id})).code
-  if(cmd==='reset'&&confirm(t('دسترسی تمام مهمان‌ها و لینک دعوت لغو بشه؟','Remove all guests and cancel the invite?'))){await api('reset',{id:p.id});await loadCloud(p.id)}
+  if(cmd==='reset'&&confirm(t('دسترسی همه مهمان‌ها، اتصال اسم‌ها، درخواست‌های تسویه در انتظار و دعوت‌ها لغو بشن؟','Remove guests, name links, pending payments and invites?'))){await api('reset',{id:p.id});await loadCloud(p.id)}
   if(cmd==='join'){
    page=0;ballot=null
    const data=await api('join',{code:pending})
@@ -592,6 +596,10 @@ function calculate(p){
   balances[c.payer]+=c.amount
   const n=c.ids.length,base=Math.floor(c.amount/n)
   c.ids.forEach((id,i)=>balances[id]-=(c.shares?.[i]??(base+Number(i<c.amount%n))))
+ }
+ for(const x of p.book?.paid||[]){
+  balances[p.people.indexOf(x.a)]+=x.n
+  balances[p.people.indexOf(x.c)]-=x.n
  }
  const positive=[],negative=[],transfers=[]
  balances.forEach((value,i)=>{if(value)(value>0?positive:negative).push({i,left:Math.abs(value)})})
@@ -851,7 +859,7 @@ function upcoming(){
 let feed=[],seenRounds={},syncing=false,dirty=false,unread=0
 function clearFeed(){feed=[];seenRounds={};unread=0}
 function inbox(){
- return '<section><div class="row"><b>'+t('اعلان‌های این نشست','Session updates')+'</b>'+action(t('بستن','Close'),'page','sub',0)+'</div>'+(feed.length?feed.map(x=>action(ico(x.vote?'vote':'bill')+'<span>'+esc(x.title)+'<small>'+(x.vote?t('رأی‌گیری شروع شد','Poll started'):t('خرج تازه ثبت شد','New expense'))+' · '+x.time.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'})+'</small></span>',x.vote?'noticePoll':'notice','card',plans.findIndex(p=>p.id===x.id))).join(''):'<p>'+t('هنوز خبر تازه‌ای نیست.','Nothing new yet.')+'</p>')+'</section>'
+ return notices82()+'<section><div class="row"><b>'+t('اعلان‌های این نشست','Session updates')+'</b>'+action(t('بستن','Close'),'page','sub',0)+'</div>'+(feed.length?feed.map(x=>action(ico(x.vote?'vote':'bill')+'<span>'+esc(x.title)+'<small>'+(x.vote?t('رأی‌گیری شروع شد','Poll started'):t('خرج تازه ثبت شد','New expense'))+' · '+x.time.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'})+'</small></span>',x.vote?'noticePoll':'notice','card',plans.findIndex(p=>p.id===x.id))).join(''):'<p>'+t('هنوز خبر تازه‌ای نیست.','Nothing new yet.')+'</p>')+'</section>'
 }
 function editing(){
  return dirty||edit>=0||link||document.activeElement?.matches?.('input,select,textarea')||root.querySelector?.('details[open],#create:not([hidden]),#invite:not([hidden])')?.nodeType===1
@@ -932,10 +940,108 @@ function activity(entries){
  })
  return '<section class="activity">'+rows.slice(0,5).join('')+(rows.length>5?'<details><summary>'+t('نمایش بقیه','Show more')+' · '+num(rows.length-5)+'</summary>'+rows.slice(5).join('')+'</details>':'')+'</section>'
 }
+const vaultKey82=()=> 'doro-card82-'+(cloud?user.id:'local')
+function cards82(){
+ const exists=!!localStorage.getItem(vaultKey82())
+ return '<section><details><summary>'+ico('wallet')+t(' شماره کارت من',' My card number')+'</summary><small>'+t('فقط روی همین دستگاه ذخیره می‌شه. رمز جداگانه بساز. اگر فراموشش کنی باید شماره رو حذف و دوباره ثبت کنی.','Stored on this device only. Use a separate passphrase. If forgotten, remove and re-enter the number.')+'</small><form id="card82" method="dialog" autocomplete="off">'+(exists?'':'<label>'+t('شماره کارت ۱۶ رقمی','16-digit card number')+'<input type="password" dir="ltr" inputmode="numeric" name="digits" autocomplete="off" maxlength="24" required></label>')+'<label>'+t('رمز جداگانه برای دورو · حداقل ۱۲ کاراکتر','Separate passphrase · 12+ characters')+'<input name="pass" autocomplete="off" type="password" minlength="12" maxlength="128" required></label><button class="sub">'+(exists?t('باز کردن','Unlock'):t('ذخیره روی دستگاه','Save on device'))+'</button></form><div id="copy82"></div>'+(exists?action(t('حذف از دستگاه','Remove from device'),'forget82','sub bad'):'')+'</details></section>'
+}
+async function vault82(pass,number,saved){
+ const enc=new TextEncoder(),raw=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey'])
+ const {s,v,data}=saved?JSON.parse(saved):{s:Array.from(crypto.getRandomValues(new Uint8Array(16))),v:Array.from(crypto.getRandomValues(new Uint8Array(12)))}
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:new Uint8Array(s),iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+ const opts={name:'AES-GCM',iv:new Uint8Array(v)}
+ if(saved)return new TextDecoder().decode(await crypto.subtle.decrypt(opts,key,new Uint8Array(data)))
+ const cipher=await crypto.subtle.encrypt(opts,key,enc.encode(number))
+ return JSON.stringify({s,v,data:Array.from(new Uint8Array(cipher))})
+}
+async function card82(form,f){
+ const key=vaultKey82(),saved=localStorage.getItem(key)
+ const digits=String(f.get('digits')||'').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace(/[ -]/g,'')
+ if(!!saved===f.has('digits'))return render()
+ if(!saved&&!/^\d{16}$/.test(digits))return alert(t('شماره باید ۱۶ رقمی باشه','Enter 16 digits'))
+ const box=root.querySelector('#copy82')
+ form.reset();box.replaceChildren();form.inert=true
+ try{
+  const result=await vault82(f.get('pass'),digits,saved)
+  if(!box.isConnected||key!==vaultKey82()||localStorage.getItem(key)!==saved)return
+  if(!saved){localStorage.setItem(key,result);render();return alert(t('شماره روی دستگاه ذخیره شد','Saved on device'))}
+  const btn=document.createElement('button')
+  btn.type='button';btn.textContent=t('کپی شماره کارت','Copy card number')+' · '+result.slice(-4)
+  btn.onclick=async()=>{try{await navigator.clipboard.writeText(result);alert(t('کپی شد','Copied'))}catch{prompt(t('شماره رو کپی کن','Copy number'),result)}finally{btn.remove()}}
+  box.replaceChildren(btn);setTimeout(()=>btn.remove(),20000)
+ }catch{alert(t('رمز یا فضای ذخیره‌سازی رو بررسی کن','Check your passphrase or device storage'))}
+ finally{form.inert=false}
+}
+function notices82(){
+ return plans.map((p,i)=>p.book?.pending?.some(x=>linked82(p,x.c)?.uid===user?.id)?action(t('بررسی پرداخت · ','Review payment · ')+esc(p.name),'settlement','cta',i):'').join('')
+}
+
+function month82(entries){
+ const start=monthStart(),next=move(start,32),end=move(next,1-dayNumber(next))
+ start.setHours(0);end.setHours(0)
+ const rows=entries.filter(x=>x.c.at>=+start&&x.c.at<+end)
+ const sum=k=>cash(rows.reduce((a,x)=>a+x[k],0))
+ return '<section class="summary82"><b>'+t('گزارش ماهانه','Monthly report')+'</b><div class="row">'+action(t('قبلی','Previous'),'m82','sub',-1)+'<b>'+start.toLocaleDateString(locale(),{month:'long',year:'numeric'})+'</b>'+action(t('بعدی','Next'),'m82','sub',1)+'</div><div class="row"><span>'+t('سهم من','My share')+'<b>'+sum('share')+'</b></span><span>'+t('خرجی که پرداخت کردم','Expenses I paid')+'<b>'+sum('paid')+'</b></span></div><small>'+t('بر اساس زمان ثبت خرج و اسم انتخابی در هر دورهمی. تسویه‌ها جزو خرج نیستن.','Based on expense entry dates and your selected name. Excludes settlements.')+'</small></section>'+chart(rows.filter(x=>x.share).map(x=>({...x.c,amount:x.share})),true)
+}
+const linked82=(p,s)=>p.book?.links?.find(x=>x.name===s)
+function links82(p){
+ if(!cloud||!p.people.length)return ''
+ return '<section><details><summary>'+t('اتصال اعضا به حساب دورو','Link members to accounts')+'</summary><small>'+t('سازنده اسم‌ها رو به حساب مهمان‌های عضو وصل می‌کنه. بعد از شروع تسویه، حساب‌های دو طرف تا تعیین تکلیف پرداخت ثابت می‌مونن.','The host links names to joined accounts. Pending payments lock both links.')+'</small>'+p.people.map((s,i)=>{
+ const l=linked82(p,s)
+ return '<div class="entry row"><span>'+esc(s)+'<small dir="auto">'+(l?(l.uid===user.id?t('خودم','Me'):l.handle==='@'?t('سازنده','Host'):'@'+esc(l.handle)):t('وصل نشده','Unlinked'))+'</small></span>'+(p.mine?action(l?t('تغییر','Change'):t('اتصال','Link'),'bind82','sub',i):'')+'</div>'
+ }).join('')+'</details></section>'
+}
+function transfer82(p,[i,j,n],k){
+ const a=p.people[i],c=p.people[j],mine=linked82(p,a)?.uid===user?.id
+ const pending=p.book?.pending?.some(x=>x.a===a||x.c===c)
+ let btn=!cloud||mine&&linked82(p,c)&&!pending?action(t('ثبت پرداخت','Record payment'),'pay82','sub',k):'<small>'+(pending?t('منتظر بررسی','Awaiting review'):!linked82(p,c)||!linked82(p,a)?t('اول حساب دو طرف رو وصل کنید','Link both accounts first'):t('ثبت با پرداخت‌کننده','Payer records this'))+'</small>'
+ return '<div class="entry"><div class="row"><b>'+esc(a)+t(' به ',' → ')+esc(c)+'</b><strong>'+cash(n)+'</strong></div><div class="chips">'+btn+(!pending?action(t('اشتراک یادآوری','Share reminder'),'remind82','sub',k):'')+'</div></div>'
+}
+function history82(p){
+ const list=(items,waiting)=>!items?.length?'':'<h2>'+ (waiting?t('در انتظار تأیید','Pending review'):t('تسویه‌های ثبت‌شده','Recorded settlements'))+'</h2><section>'+items.map(({a,c,n,at},i)=>{
+ const mine=s=>linked82(p,s)?.uid===user?.id
+ const controls=waiting?(mine(c)?action(t('دریافت کردم','Received'),'ok82','sub good',i)+action(t('رد','Reject'),'no82','sub bad',i):mine(a)?action(t('لغو درخواست','Cancel request'),'stop82','sub',i):''):cloud?'':action(t('برگرداندن','Undo'),'undo82','sub',i)
+ return '<div class="entry"><div class="row"><b>'+esc(a)+t(' به ',' → ')+esc(c)+'</b><strong>'+cash(n)+'</strong></div><small>'+new Date(at).toLocaleString(locale())+'</small><div class="chips">'+controls+'</div></div>'
+ }).reverse().join('')+'</section>'
+ return links82(p)+list(p.book?.pending,true)+list(p.book?.paid,false)
+}
+async function money82(cmd,p,i){
+ const send=(action,data)=>run(async()=>{await api('money',{id:p.id,revision:p.revision,action,...data});await loadCloud(p.id)})
+ if(cmd==='bind82'){
+  const h=prompt(t('نام کاربری مهمان رو بنویس. برای خودت فقط @ بزن. برای قطع اتصال خالی بذار.','Guest username, @ for yourself, blank to unlink.'))
+  if(h===null)return
+  const handle=h.trim()==='@'?'@':h.trim().replace(/^@/,'')
+  if(confirm(p.people[i]+' · '+(handle||t('قطع اتصال','Unlink'))+'؟'))return send('bind',{a:p.people[i],handle})
+  return
+ }
+ if(cmd==='undo82'){
+  if(!cloud&&confirm(t('این تسویه برگرده؟','Undo this settlement?'))){p.book.paid.splice(i,1);await save()}
+  return
+ }
+ const act={ok82:'confirm',no82:'reject',stop82:'cancel'}[cmd]
+ if(act){
+  const x=p.book.pending[i]
+  if(confirm((act==='confirm'?t('دریافت این مبلغ رو تأیید می‌کنی؟','Confirm receipt?'):t('این درخواست بسته بشه؟','Close this request?'))+'\n'+x.a+' → '+x.c+' · '+cash(x.n)))return send(act,{pid:x.id})
+  return
+ }
+ const [from,to,max]=calculate(p).transfers[i],a=p.people[from],c=p.people[to]
+ if(cmd==='remind82'){
+  const text=t('یادآوری دنگ ','Split reminder · ')+p.name+'\n'+a+t(' به ',' → ')+c+' · '+cash(max)
+  try{if(navigator.share)await navigator.share({text});else prompt(t('متن یادآوری','Reminder'),text)}catch{}
+  return
+ }
+ const n=readCost(prompt(t('مبلغ پرداخت‌شده به تومان','Amount already paid in Toman'),String(max)))
+ if(!n)return
+ if(n>max)return alert(t('مبلغ از مانده بیشتره.','Above the outstanding amount.'))
+ if(!confirm(a+' → '+c+' · '+cash(n)+'\n'+(cloud?t('برای تأیید دریافت بفرستم؟ پولی منتقل نمی‌شه.','Request confirmation? No funds move.'):t('پرداخت انجام‌شده ثبت بشه؟ پولی منتقل نمی‌شه.','Record this payment? No funds move.'))))return
+ if(cloud)return send('send',{a,c,n})
+ p.book??={paid:[]};p.book.paid.push({a,c,n,at:Date.now()});await save()
+}
+
 function wallet(){
  let owed=0,due=0,shares=[],entries=[]
  const rows=plans.map((p,i)=>{
-  const me=localStorage.getItem(identity(p)),pos=p.people.indexOf(me)
+  const me=localStorage.getItem(identity(p))||(cloud?p.book?.links?.find(x=>x.uid===user.id)?.name:null),pos=p.people.indexOf(me)
   const amount=pos<0?0:calculate(p).balances[pos]
   if(pos>=0)for(const c of p.costs){
    const j=c.ids.indexOf(pos),n=c.ids.length
@@ -946,7 +1052,7 @@ function wallet(){
   if(amount>0)due+=amount;else owed-=amount
   return '<section><div class="row"><b>'+esc(p.name)+'</b><span class="'+(amount<0?'bad':'good')+'">'+(pos<0?'':(amount<0?t('بدهی ','Owe '):amount>0?t('طلب ','Due '):'')+cash(Math.abs(amount)))+'</span></div>'+(p.people.length?'<select aria-label="'+t('اسم من','My name')+'" data-me="'+i+'"><option value="">'+t('اسم خودت رو انتخاب کن','Choose your name')+'</option>'+p.people.map((s,j)=>'<option value="'+j+'" '+(j===pos?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'')+action(t('دیدن تسویه','Settlement'),'settlement','sub',i)+'</section>'
  }).join('')
- return '<h2>'+t('کیف پول من','My wallet')+'</h2><section class="net">'+ico("wallet")+(due>owed?t('طلب خالص','Net due'):owed>due?t('بدهی خالص','Net owed'):t('مانده خالص','Net balance'))+'<b>'+cash(Math.abs(due-owed))+'</b></section><div class="money"><section>'+t('طلب من','Due to me')+'<b class="good">'+cash(due)+'</b></section><section>'+t('بدهی من','I owe')+'<b class="bad">'+cash(owed)+'</b></section></div>'+chart(shares,true)+'<h2>'+t('تاریخچه تراکنش‌ها','Transaction history')+'</h2>'+activity(entries)+(rows?'<h2>'+t('حساب هر دورهمی','Outing balances')+'</h2><small>'+t('انتخاب اسمت روی این گوشی ذخیره می‌شه.','Name selections stay on this device.')+'</small>'+rows:'')
+ return '<h2>'+t('کیف پول من','My wallet')+'</h2><section class="net">'+ico("wallet")+(due>owed?t('طلب خالص','Net due'):owed>due?t('بدهی خالص','Net owed'):t('مانده خالص','Net balance'))+'<b>'+cash(Math.abs(due-owed))+'</b></section><div class="money"><section>'+t('طلب من','Due to me')+'<b class="good">'+cash(due)+'</b></section><section>'+t('بدهی من','I owe')+'<b class="bad">'+cash(owed)+'</b></section></div>'+notices82()+cards82()+month82(entries)+(shares.length?'<details><summary>'+t('نمودار همه ماه‌ها','All months')+'</summary>'+chart(shares,true)+'</details>':'')+'<h2>'+t('تاریخچه تراکنش‌ها','Transaction history')+'</h2>'+activity(entries)+(rows?'<h2>'+t('حساب هر دورهمی','Outing balances')+'</h2><small>'+t('انتخاب اسمت روی این گوشی ذخیره می‌شه.','Name selections stay on this device.')+'</small>'+rows:'')
 }
 root.onchange=e=>{
  const el=e.target
@@ -992,7 +1098,7 @@ function render(){dirty=false
   if(page===1)html+=calendar()+action(ico('plus')+t('دورهمی جدید','New outing'),'new','cta')
   else html+='<section class="hero landing">'+scene+'<h1>'+t('کجا بریم؟','Where to next?')+'</h1><p>'+t('یه قرار بساز و حساب دنگ‌ها رو بسپر به دورو.','Plan a day out and split the bill with DORO.')+'</p>'+action(ico('plus')+t('دورهمی جدید','New outing'),'new','dark')+'</section>'
   html+='<section id="create" hidden><form id="plan"><label>'+t('اسم دورهمی','Outing name')+'<input name="title" required maxlength="70" placeholder="'+t('مثلاً سفر شمال','Beach trip')+'"></label><label>'+t('تاریخ (اختیاری)','Date (optional)')+'<input name="date" type="date" value="'+(page===1?selectedDay:'')+'"></label><label>'+t('محل قرار (اختیاری)','Meeting place (optional)')+'<input name="place" maxlength="100"></label><button>'+t('ساخت دورهمی','Create outing')+'</button></form></section>'
-  if(!page)html+=upcoming()
+  if(!page)html+=notices82()+upcoming()
   const day=page===1&&selectedDay
   const listing=plans.map((x,i)=>({x,i})).filter(({x})=>!day||x.date===day)
   if(day)html+='<div class="row"><b>'+new Date(day+'T12:00').toLocaleDateString(locale())+'</b>'+action(t('همه تاریخ‌ها','All dates'),'allDays')+'</div>'
@@ -1004,12 +1110,13 @@ function render(){dirty=false
   const {total,balances,transfers}=calculate(p)
   html+='<section class="hero '+(num(total).length>10?'big':'')+(p.cover?' photo':'')+'">'+(pic(p.cover,'cover')||scene)+'<div class="copy"><h1>'+esc(p.name)+'</h1><p>'+details(p)+'</p><span class="metric">'+t('جمع خرج‌ها','Total spent')+'</span></div><b class="total">'+num(total)+' <em>'+t('تومان','Toman')+'</em></b></section>'
   if(tab===0)html+=manage(p)
+  if(p.book?.pending?.length&&tab===1)html+=action(t('برای تغییر خرج‌ها اول پرداخت‌های در انتظار رو بررسی کن','Review pending payments before changing expenses'),'tab','sub',2)
   html+='<nav>'+[t('اعضا','People'),t('خرج‌ها','Expenses'),t('تسویه','Settle'),...(cloud?[t('رأی‌گیری','Vote'),t('چت','Chat')]:[])].map((s,i)=>action((i===4?'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 3h16v13H9l-5 5zM8 8h8M8 11h5"/></svg>':ico(['people','bill','swap','vote'][i]))+s,'tab',tab===i?'active':'',i)).join('')+'</nav>'
   if(tab===4&&cloud){html+=room81()}else if(tab===3&&cloud){
    html+='<div id="pollPane">'+polls(p)+'</div>'
   }else if(tab===0){
    html+='<section><form id="person"><div class="row"><input aria-label="'+t('نام','Name')+'" name="title" required maxlength="35" placeholder="'+t('اسم هر نفر','Person’s name')+'"><button class="sub">'+t('＋ افزودن','＋ Add')+'</button></div></form>'
-   p.people.forEach((s,i)=>html+='<div class="row entry member">'+avatar(s,i)+'<b>'+esc(s)+'</b>'+(p.costs.some(c=>c.payer===i||c.ids.includes(i))?'':action(t('حذف','Remove'),'remove','sub bad',i))+'</div>')
+   p.people.forEach((s,i)=>html+='<div class="row entry member">'+avatar(s,i)+'<b>'+esc(s)+'</b>'+(linked82(p,s)||p.book?.paid?.some(x=>x.a===s||x.c===s)||p.costs.some(c=>c.payer===i||c.ids.includes(i))?'':action(t('حذف','Remove'),'remove','sub bad',i))+'</div>')
    html+='</section>'+(p.people.length?action(ico('plus')+t('ثبت خرج','Add expense'),'tab','cta',1):'<small>'+t('برای شروع، اسم خودت و دوستات رو وارد کن.','Start with your name and your friends’ names.')+'</small>')
   }else if(tab===1){
    if(!p.people.length)html+=action(t('اول اعضا رو اضافه کن','Add people first'),'tab','',0)
@@ -1018,22 +1125,24 @@ function render(){dirty=false
    html+=chart(p.costs)
    p.costs.forEach((c,i)=>html+='<section><div class="row"><b>'+esc(c.name)+'<small>'+groupName(groupOf(c))+'</small></b><span class="good">'+cash(c.amount)+'</span></div><p>'+t('پرداخت‌کننده‌ ','Paid by ')+esc(p.people[c.payer])+'</p><small>'+t('برای ','For ')+esc(c.ids.map((j,k)=>p.people[j]+(c.shares?' · '+cash(c.shares[k]):'')).join(t('، ', ', ')))+'</small><div class="chips">'+action(t('ویرایش','Edit'),'edit','sub',i)+action(t('حذف','Delete'),'delete','sub bad',i)+'</div></section>')
   }else{
-   if(!p.costs.length){
+   html+=history82(p)
+   if(p.book?.pending?.length)html+='<small>'+t('تا تأیید دریافت، مبلغ از بدهی کم نمی‌شه و ویرایش خرج‌ها موقتاً بسته‌ست.','Pending payments do not reduce balances. Expense editing pauses until review.')+'</small>'
+   if(!p.costs.length&&!p.book?.paid?.length){
     html+=empty('bill',t('هنوز خرجی ثبت نشده','No expenses yet'),t('بعد از ثبت خرج، اینجا می‌بینی کی به کی چقدر بده.','Add an expense to see who owes whom.'),action(ico('plus')+(p.people.length?t('ثبت اولین خرج','Add first expense'):t('افزودن اعضا','Add people')),'tab','sub',p.people.length?1:0))
    }else{
     if(transfers.length){
-     html+='<h2>'+t('کی به کی بده؟','Who pays whom?')+'</h2><section>'+transfers.map(([a,b,n])=>'<div class="entry pay"><span><bdi>'+esc(p.people[a])+'</bdi>'+t(' به ',ico('arrow'))+'<bdi>'+esc(p.people[b])+'</bdi></span><strong>'+cash(n)+'</strong></div>').join('')+'</section>'
+     html+='<h2>'+t('کی به کی بده؟','Who pays whom?')+'</h2><section>'+transfers.map((v,k)=>transfer82(p,v,k)).join('')+'</section>'
     }else html+=empty('check',t('همه بی‌حسابن','All square'),t('پرداختی باقی نمونده.','No payments needed.'))
     html+=action(ico('share')+t('اشتراک‌گذاری گزارش','Share report'),'share','')
    }
    if(p.people.length)html+='<h2>'+t('حساب هر نفر','Balances')+'</h2><section>'
    balances.forEach((b,i)=>html+='<div class="entry row member">'+avatar(p.people[i],i)+'<b>'+esc(p.people[i])+'</b><span class="balance '+(b<0?'bad':'good')+'">'+(b===0?t('بی‌حساب','Even'):(b>0?t('طلبکار ','Gets '):t('بدهکار ','Owes '))+cash(Math.abs(b)))+'</span></div>')
    if(p.people.length)html+='</section>'
-   if(p.costs.length)html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
+   if(p.costs.some(x=>!x.shares))html+='<small>'+t('باقی‌مانده‌ی تقسیم به ترتیب فهرست بین اعضای هر خرج، نفری یک تومان، پخش می‌شه.','Leftover tomans go to participants in list order, one each.')+'</small>'
   }
  }
  const previous=root.querySelector?.('.scroll71')?.scrollTop||0
- html+='<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 8.1</small></footer>'
+ html+='<footer>'+(cloud?t('وقتی برنامه بازه، هر ۲۰ ثانیه تغییرات رو بررسی می‌کنیم.','Checks for updates every 20 seconds while open.'):t('اطلاعات فقط در همین مرورگر ذخیره می‌شه.','Data is stored only in this browser.'))+ '<small dir="ltr">DORO 8.2</small></footer>'
  root.innerHTML=p?html:'<div class="scroll71">'+html+'</div>'+dock()
  const pane=root.querySelector?.('.scroll71')
  if(pane&&previous)pane.scrollTop=previous
@@ -1061,6 +1170,9 @@ root.onclick=async e=>{
  if(['friends8','push8','join8','decline8','befriend8','unlink8','accept8','direct8'].includes(cmd))return act8(cmd,i,p)
  if(['spin','costIdea','vote','read','dropIdea','closePoll','cancelPoll'].includes(cmd))return pollCommand(cmd,i)
  switch(cmd){
+ case 'forget82':if(confirm(t('شماره ذخیره‌شده از این دستگاه حذف بشه؟','Remove saved number from this device?'))){localStorage.removeItem(vaultKey82());render()}return
+ case 'm82':cursor=move(monthStart(),i<0?-1:32);render();return
+ case 'bind82':case 'pay82':case 'undo82':case 'ok82':case 'no82':case 'stop82':case 'remind82':return money82(cmd,p,i)
  case 'chat81':return chat81()
  case 'pick81':{
   const x=root.querySelector('#idea input[name=title]')
@@ -1093,6 +1205,7 @@ root.onclick=async e=>{
  case 'tab':tab=i;edit=-1;if(tab===3){render();goTop();return pollCall()}break
  case 'edit':edit=i;break
  case 'delete':
+  if(p?.book?.pending?.length)return alert(message(423))
   if(!confirm(t('این خرج حذف بشه؟','Delete expense?')))return
   p.costs.splice(i,1);edit=-1;save();return
  case 'remove':
@@ -1117,6 +1230,8 @@ root.onclick=async e=>{
 root.onsubmit=async e=>{
  e.preventDefault()
  const f=new FormData(e.target),name=(f.get('title')||'').trim(),p=plans[idx]
+ if(e.target.id==='cost'&&p?.book?.pending?.length)return alert(message(423))
+ if(e.target.id==='card82')return card82(e.target,f)
  if(e.target.id==='chat81')return chat81(e.target)
  if(e.target.id==='idea'&&name){
   const price=readCost(f.get('price'))

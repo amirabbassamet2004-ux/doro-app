@@ -112,6 +112,31 @@ const hash=async s=>hex(await crypto.subtle.digest('SHA-256',bytes(s)))
 const token=()=>hex(crypto.getRandomValues(new Uint8Array(24)))
 const access='(owner=? OR EXISTS (SELECT 1 FROM json_each(guests) WHERE value=?))'
 function check(ok,status=400){if(!ok)throw status}
+function calculate(p){
+ const balances=p.people.map(()=>0)
+ let total=0
+ for(const c of p.costs){
+  total+=c.amount
+  balances[c.payer]+=c.amount
+  const n=c.ids.length,base=Math.floor(c.amount/n)
+  c.ids.forEach((id,i)=>balances[id]-=(c.shares?.[i]??(base+Number(i<c.amount%n))))
+ }
+ for(const x of p.book?.paid||[]){
+  balances[p.people.indexOf(x.a)]+=x.n
+  balances[p.people.indexOf(x.c)]-=x.n
+ }
+ const positive=[],negative=[],transfers=[]
+ balances.forEach((value,i)=>{if(value)(value>0?positive:negative).push({i,left:Math.abs(value)})})
+ const rank=(a,b)=>a.left-b.left
+ while(positive.length&&negative.length){
+  const a=negative.sort(rank).at(-1),b=positive.sort(rank).at(-1)
+  const amount=Math.min(a.left,b.left)
+  transfers.push([a.i,b.i,amount])
+  if(!(a.left-=amount))negative.pop()
+  if(!(b.left-=amount))positive.pop()
+ }
+ return {total,balances,transfers}
+}
 function validate(p){
  const str=(s,n)=>typeof s==='string'&&s.length<=n&&s.trim()
  check(p&&str(p.name,70)&&Array.isArray(p.people)&&p.people.length<=100&&p.people.every(s=>str(s,35))&&new Set(p.people).size===p.people.length)
@@ -329,6 +354,44 @@ async function handle(req,db,ctx){
   return result({id,revision:1,mine:true,members:0})
  }
  check(typeof b.id==='string')
+ if(b.op==='money'){
+  const row=await sql('SELECT doc,owner,guests FROM outings WHERE id=? AND revision=? AND '+access,b.id,b.revision,u,u).first()
+  check(row,409)
+  const p=JSON.parse(row.doc),book=p.book??={links:[],pending:[],paid:[]}
+  book.links??=[];book.pending??=[]
+  const {action,a,c,n}=b
+  const link=name=>book.links.find(x=>x.name===name)?.uid
+  const valid=name=>p.people.includes(name)
+  let recipient
+  if(action==='bind'){
+   check(row.owner===u,403)
+   check(valid(a)&&!book.pending.some(x=>x.a===a||x.c===a),409)
+   check(typeof b.handle==='string'&&b.handle.length<=24)
+   book.links=book.links.filter(x=>x.name!==a)
+   if(b.handle){
+    const who=b.handle==='@'?{uid:u}:await sql('SELECT uid FROM profiles WHERE handle=?',b.handle).first()
+    check(who&&(who.uid===u||JSON.parse(row.guests).includes(who.uid))&&!book.links.some(x=>x.uid===who.uid),424)
+    book.links.push({name:a,uid:who.uid,handle:b.handle})
+   }
+  }else if(action==='send'){
+   check(valid(a)&&valid(c)&&link(a)===u&&link(c)&&link(c)!==u,403)
+   check(!book.pending.some(x=>x.a===a||x.c===c),409)
+   check(Number.isSafeInteger(n)&&n>0&&calculate(p).transfers.some(([i,j,max])=>p.people[i]===a&&p.people[j]===c&&n<=max))
+   book.pending.push({a,c,n,id:crypto.randomUUID(),at:now})
+   recipient=link(c)
+  }else{
+   const item=book.pending.find(x=>x.id===b.pid)
+   check(item,409)
+   check(action==='cancel'?link(item.a)===u:['confirm','reject'].includes(action)&&link(item.c)===u,403)
+   book.pending=book.pending.filter(x=>x!==item)
+   if(action==='confirm')book.paid.push({...item,at:now})
+   recipient=link(action==='cancel'?item.c:item.a)
+  }
+  check(bytes(JSON.stringify(book)).length<=60000,413)
+  check(await sql('UPDATE outings SET doc=?,revision=revision+1 WHERE id=? AND revision=? AND '+access+' RETURNING revision',JSON.stringify(p),b.id,b.revision,u,u).first(),409)
+  if(recipient)notify([recipient],'money')
+  return result()
+ }
  if(b.op==='chat'){
   check(await sql('SELECT id FROM outings WHERE id=? AND '+access,b.id,u,u).first(),403)
   if(b.text!==undefined){
@@ -352,7 +415,7 @@ async function handle(req,db,ctx){
  }
  if(b.op==='reset'){
   check(await sql('SELECT id FROM outings WHERE id=? AND owner=?',b.id,u).first(),403)
-  await db.batch([sql("UPDATE outings SET guests='[]',invite=NULL WHERE id=? AND owner=?",b.id,u),sql('DELETE FROM direct WHERE outing=?',b.id)])
+  await db.batch([sql("UPDATE outings SET guests='[]',invite=NULL,doc=json_remove(doc,'$.book.links','$.book.pending'),revision=revision+1 WHERE id=? AND owner=?",b.id,u),sql('DELETE FROM direct WHERE outing=?',b.id)])
   return result()
  }
  check(b.op==='update'&&Number.isInteger(b.plan?.revision))
@@ -361,7 +424,14 @@ async function handle(req,db,ctx){
  const prev=JSON.parse(current.doc)
  if(current.owner!==u||b.plan.cover===undefined)b.plan.cover=prev.cover||''
  if(current.owner!==u){b.plan.date=prev.date;b.plan.place=prev.place}
- const row=await sql('UPDATE outings SET doc=?,revision=revision+1 WHERE id=? AND revision=? AND '+access+' RETURNING revision',validate(b.plan),b.id,b.plan.revision,u,u).first()
+ const next=JSON.parse(validate(b.plan))
+ if(prev.book){
+  check(!prev.book.pending?.length||JSON.stringify(prev.costs)===JSON.stringify(next.costs)&&JSON.stringify(prev.people)===JSON.stringify(next.people),423)
+  for(const x of prev.book.paid)check(next.people.includes(x.a)&&next.people.includes(x.c),409)
+  for(const x of prev.book.links||[])check(next.people.includes(x.name),409)
+  next.book=prev.book
+ }
+ const row=await sql('UPDATE outings SET doc=?,revision=revision+1 WHERE id=? AND revision=? AND '+access+' RETURNING revision',JSON.stringify(next),b.id,b.plan.revision,u,u).first()
  check(row,409)
  if(b.plan.costs.length>prev.costs.length)await groupNotify("expense")
  return result(row)
